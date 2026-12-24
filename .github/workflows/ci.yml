@@ -19,6 +19,8 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run mypy
       - run: uv run pytest
+      - name: Check the workflow files
+        run: uvx --from 'actionlint-py==1.7.12.*' actionlint
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 30

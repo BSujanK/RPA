@@ -16,7 +16,6 @@ permissions:
 concurrency: evaluation
 env:
   HF_HOME: ${{ github.workspace }}/data/huggingface
-  DATA_KEY: data-${{ hashFiles('corpus/papers.yaml', 'evals/questions.yaml', 'uv.lock', 'src/rpa/parsing.py', 'src/rpa/structure.py', 'src/rpa/embed.py', 'src/rpa/index.py') }}
 jobs:
   prepare:
     runs-on: ubuntu-latest
@@ -28,7 +27,7 @@ jobs:
       - uses: actions/cache@v6.1.0
         with:
           path: data
-          key: ${{ env.DATA_KEY }}
+          key: data-${{ hashFiles('corpus/papers.yaml', 'evals/questions.yaml', 'uv.lock', 'src/rpa/parsing.py', 'src/rpa/structure.py', 'src/rpa/embed.py', 'src/rpa/index.py') }}
       - run: uv run --no-dev rpa ingest --workers 2
       - name: Check that every gold quote is in its paper
         run: uv run --no-dev rpa eval check
@@ -55,7 +54,7 @@ jobs:
       - uses: actions/cache/restore@v6.1.0
         with:
           path: data
-          key: ${{ env.DATA_KEY }}
+          key: data-${{ hashFiles('corpus/papers.yaml', 'evals/questions.yaml', 'uv.lock', 'src/rpa/parsing.py', 'src/rpa/structure.py', 'src/rpa/embed.py', 'src/rpa/index.py') }}
           fail-on-cache-miss: true
       - name: Try one question before paying for the rest
         run: uv run --no-dev rpa eval run eval_runs/ci --arms "$ARMS" --only "${ONLY:-F01}" --yes
