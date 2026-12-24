@@ -71,13 +71,7 @@ export function Trip({ run, name, onStop, onRetry, onCite, onHover, open }: Prop
               <ol>
                 {cites.map((c, i) => (
                   <li key={`${c.n}-${i}`}>
-                    <button type="button" className={c.verified ? "quote" : "quote bad"} data-open={open === c || undefined} disabled={!c.page || !c.paper_id} onClick={() => onCite(c)} onPointerEnter={() => onHover(c)} onPointerLeave={() => onHover(null)}>
-                      <b>{c.n}</b>
-                      <span className="words"><q style={{ animationDelay: `${0.5 + i * 0.12}s` }}>{c.quote}</q></span>
-                      {!c.verified && <em>These words were not found in the paper.</em>}
-                      {c.warning && <em>{c.warning}</em>}
-                      <small>{name(c.paper_id) || "Unknown paper"}{c.section && `, ${c.section.split(" > ").pop()}`}{c.page > 0 && `, page ${c.page}`}</small>
-                    </button>
+                    <Quote c={c} name={name} delay={0.5 + i * 0.12} open={open === c} onCite={onCite} onHover={onHover} />
                   </li>
                 ))}
               </ol>
@@ -87,6 +81,22 @@ export function Trip({ run, name, onStop, onRetry, onCite, onHover, open }: Prop
       )}
     </article>
   );
+}
+
+/** Opens the page it is on. A quote from an abstract has no page here, so it opens arXiv's. */
+function Quote({ c, name, delay, open, onCite, onHover }: { c: Citation; name: (id: string) => string; delay: number; open: boolean } & Pick<Props, "onCite" | "onHover">) {
+  const look = c.verified ? "quote" : "quote bad";
+  const words = (
+    <>
+      <b>{c.n}</b>
+      <span className="words"><q style={{ animationDelay: `${delay}s` }}>{c.quote}</q></span>
+      {!c.verified && <em>These words were not found in the paper.</em>}
+      {c.warning && <em>{c.warning}</em>}
+      <small>{name(c.paper_id) || "Unknown paper"}{c.page > 0 ? `${c.section && `, ${c.section.split(" > ").pop()}`}, page ${c.page}` : c.url && ", abstract on arXiv"}</small>
+    </>
+  );
+  if (!c.page && /^https:\/\/arxiv\.org\//.test(c.url)) return <a className={look} href={c.url} target="_blank" rel="noopener">{words}</a>;
+  return <button type="button" className={look} data-open={open || undefined} disabled={!c.page} onClick={() => onCite(c)} onPointerEnter={() => onHover(c)} onPointerLeave={() => onHover(null)}>{words}</button>;
 }
 
 function Line({ step, n, name, live = false }: { step: Step; n: number; name: (id: string) => string; live?: boolean }) {

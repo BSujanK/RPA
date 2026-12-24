@@ -134,7 +134,7 @@ div.notice .quiet { background: var(--bg); }
 
 .quotes { margin-top: 40px; }
 .quotes h2 { font-size: 20px; letter-spacing: -0.015em; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
-.quote { position: relative; display: block; width: 100%; padding: 18px 0 18px 40px; border-bottom: 1px solid var(--line); }
+.quote { color: var(--ink); text-decoration: none; position: relative; display: block; width: 100%; padding: 18px 0 18px 40px; border-bottom: 1px solid var(--line); }
 .quote > b { position: absolute; left: 4px; top: 21px; font-size: 15px; }
 .quote .words { display: block; font: 400 19px/1.55 var(--paper); }
 .quote q { quotes: none; color: #000; padding: 2px 0; background: linear-gradient(var(--mark), var(--mark)) 0 0 / 0% 100% no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone; animation: highlight 0.9s var(--enter) forwards; }

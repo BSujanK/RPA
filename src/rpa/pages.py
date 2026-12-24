@@ -47,6 +47,28 @@ def _letters(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKC", text).lower() if c.isalnum())
 
 
+def _pieces(page: str, quote: str) -> list[tuple[int, int]]:
+    """Where the quote is on the page, as (start, end). In more than one piece when it runs over a column break or
+    through a numbered list, where the PDF holds other text in between. Empty unless most of it is found."""
+    found: list[tuple[int, int]] = []
+    at = after = 0
+    while at < len(quote):
+        low, high = 0, len(quote) - at  # the longest stretch from here that is on the page
+        while low < high:
+            middle = (low + high + 1) // 2
+            low, high = (middle, high) if quote[at : at + middle] in page else (low, middle - 1)
+        if low >= min(8, len(quote)):
+            stretch = quote[at : at + low]
+            start = page.find(stretch, after)
+            start = start if start >= 0 else page.find(stretch)
+            found.append((start, start + low))
+            after = start + low
+            at += low
+        else:
+            at += 1
+    return found if sum(b - a for a, b in found) >= 0.8 * len(quote) else []
+
+
 def _find(sheet: pypdfium2.PdfPage, quote: str) -> list[tuple[float, float, float, float]]:
     """Boxes around the quote, one for each line. Only letters and digits are compared, because the parser and the
     PDF disagree on spaces, hyphens at line ends and quotation marks."""
@@ -56,12 +78,13 @@ def _find(sheet: pypdfium2.PdfPage, quote: str) -> list[tuple[float, float, floa
         for c in _letters(text.get_text_range(i, 1)):
             letters.append(c)
             places.append(i)
-    start = "".join(letters).find(wanted := _letters(quote))
-    if len(wanted) < 8 or start < 0:
+    wanted = _letters(quote)
+    pieces = _pieces("".join(letters), wanted) if len(wanted) >= 8 else []
+    if not pieces:
         return []
     width, height = sheet.get_size()
     lines: list[list[float]] = []
-    for i in dict.fromkeys(places[start : start + len(wanted)]):
+    for i in dict.fromkeys(places[k] for start, end in pieces for k in range(start, end)):
         left, bottom, right, top = text.get_charbox(i, loose=True)
         same_line = lines and abs(lines[-1][1] - bottom) < (top - bottom) * 0.6 and left > lines[-1][0] - 1
         if same_line and left - lines[-1][2] < 40:

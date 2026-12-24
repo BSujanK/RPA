@@ -1,3 +1,5 @@
+import { accessKey } from "./store";
+
 export type Mode = "auto" | "rag" | "agent";
 export type Status = "answered" | "partial" | "not_found" | "unsupported";
 
@@ -26,11 +28,8 @@ export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 
-const KEY = "rpa-key";
-export const setKey = (key: string) => sessionStorage.setItem(KEY, key);
-
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
-  const key = sessionStorage.getItem(KEY);
+  const key = accessKey.get();
   let res: Response;
   try {
     res = await fetch(path, { ...init, headers: { "Content-Type": "application/json", ...(key && { Authorization: `Bearer ${key}` }) } });

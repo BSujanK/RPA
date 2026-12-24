@@ -1,12 +1,13 @@
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, type Citation, type Mode, type Paper, ask, getPaper, getPapers, getRun, setKey, stopStream } from "./api";
+import { ApiError, type Citation, type Mode, type Paper, ask, getPaper, getPapers, getRun, stopStream } from "./api";
 import { Composer } from "./Composer";
 import { Clock, Close, Logo, Moon, Sun } from "./icons";
 import { dismissing, entering, fading, rise } from "./motion";
 import { PagePane, type Target } from "./PagePane";
 import { PaperMap } from "./PaperMap";
 import { type Run, advance, newRun, shortName, stops } from "./run";
+import { accessKey, kept, setAddress } from "./store";
 import { Trip } from "./Trip";
 
 const EXAMPLES: [string, string][] = [
@@ -16,7 +17,7 @@ const EXAMPLES: [string, string][] = [
 ];
 interface Past { id: string; question: string; at: number }
 const PAST = "rpa-past", THEME = "rpa-theme";
-const past = (): Past[] => { try { return JSON.parse(localStorage.getItem(PAST) ?? "[]"); } catch { return []; } };
+const past = (): Past[] => { try { return JSON.parse(kept.get(PAST) ?? "[]"); } catch { return []; } };
 const runInUrl = () => /^#run=([\w-]+)$/.exec(location.hash)?.[1] ?? "";
 
 export function App() {
@@ -25,7 +26,7 @@ export function App() {
   const [run, setRun] = useState<Run | null>(null), [target, setTarget] = useState<Target | null>(null);
   const [open, setOpen] = useState<Citation | null>(null), [hover, setHover] = useState<Citation | null>(null);
   const [locked, setLocked] = useState(false), [history, setHistory] = useState(false), [notice, setNotice] = useState("");
-  const [dark, setDark] = useState(() => (localStorage.getItem(THEME) ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark");
+  const [dark, setDark] = useState(() => (kept.get(THEME) ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark");
   const field = useRef<HTMLTextAreaElement>(null), current = useRef(0), returnTo = useRef<HTMLElement | null>(null);
 
   const load = useCallback(() => getPapers().then(p => { setPapers(p); setLocked(false); setNotice(""); }, (e: ApiError) => e.status === 401 ? setLocked(true) : setNotice(e.message)), []);
@@ -69,7 +70,7 @@ export function App() {
     if (!q) return;
     const mine = ++current.current;
     setQuestion(""); setTarget(null); setOpen(null); setHistory(false);
-    if (location.hash) window.history.replaceState(null, "", location.pathname);
+    if (location.hash) setAddress("");
     scrollTo({ top: 0 });
     let r = newRun(q);
     setRun(r);
@@ -80,8 +81,8 @@ export function App() {
         setRun(r);
         if (event.type === "result") {
           const id = event.result.run_id;
-          localStorage.setItem(PAST, JSON.stringify([{ id, question: q, at: Date.now() }, ...past()].slice(0, 30)));
-          window.history.replaceState(null, "", `#run=${id}`);
+          kept.set(PAST, JSON.stringify([{ id, question: q, at: Date.now() }, ...past()].slice(0, 30)));
+          setAddress(`#run=${id}`);
         }
       }
     } catch (e) {
@@ -100,10 +101,10 @@ export function App() {
       scrollTo({ top: 0 });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) setLocked(true);
-      else { localStorage.setItem(PAST, JSON.stringify(past().filter(p => p.id !== id))); setNotice("That question is no longer stored on the server."); }
+      else { kept.set(PAST, JSON.stringify(past().filter(p => p.id !== id))); setNotice("That question is no longer stored on the server."); }
     }
   }
-  function home() { if (run?.phase === "running") void stopStream(run.streamId); current.current++; setRun(null); close(); window.history.replaceState(null, "", location.pathname); requestAnimationFrame(() => field.current?.focus()); }
+  function home() { if (run?.phase === "running") void stopStream(run.streamId); current.current++; setRun(null); close(); setAddress(""); requestAnimationFrame(() => field.current?.focus()); }
   function mention(p: Paper) {
     const text = p.short || p.title;
     setQuestion(q => (q && !/\s$/.test(q) ? `${q} ` : q) + `${text} `);
@@ -118,7 +119,7 @@ export function App() {
         <button type="button" className="brand" onClick={home}><Logo /><span>RPA</span><span className="sr">, start again</span></button>
         <nav>
           <button type="button" className="tool" aria-expanded={history} onClick={() => setHistory(!history)}><Clock /><span>History</span></button>
-          <button type="button" className="tool" aria-label={dark ? "Use the light theme" : "Use the dark theme"} onClick={() => { localStorage.setItem(THEME, dark ? "light" : "dark"); setDark(!dark); }}>{dark ? <Sun /> : <Moon />}</button>
+          <button type="button" className="tool" aria-label={dark ? "Use the light theme" : "Use the dark theme"} onClick={() => { kept.set(THEME, dark ? "light" : "dark"); setDark(!dark); }}>{dark ? <Sun /> : <Moon />}</button>
         </nav>
       </header>
 
@@ -164,7 +165,7 @@ export function App() {
 
       <AnimatePresence>
         {history && <History onClose={() => setHistory(false)} onPick={id => { if (runInUrl() === id) void reopen(id); else location.hash = `run=${id}`; }} />}
-        {locked && <KeyGate onKey={async key => { setKey(key); await load(); }} />}
+        {locked && <KeyGate onKey={async key => { accessKey.set(key); await load(); }} />}
       </AnimatePresence>
     </MotionConfig>
   );

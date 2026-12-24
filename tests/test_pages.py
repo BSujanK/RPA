@@ -84,3 +84,12 @@ def test_built_files_are_served_and_kept_by_browsers(client):
     r = c.get(f"/{script}")
     assert r.status_code == 200 and "immutable" in r.headers["Cache-Control"]
     assert c.get("/assets/../../config.py").status_code == 404
+
+
+def test_a_quote_split_by_a_column_or_a_list_number_is_found_in_pieces():
+    page = pages._letters("In contrast, the 1. other column text conversation-centric perspective captures the intent")
+    pieces = pages._pieces(
+        page, pages._letters("In contrast, the conversation-centric perspective captures the intent")
+    )
+    assert len(pieces) == 2 and page[slice(*pieces[1])].startswith("conversationcentric")
+    assert pages._pieces(page, pages._letters("In contrast, the authors never say anything of this kind")) == []
