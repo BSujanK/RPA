@@ -33,7 +33,7 @@ jobs:
         run: uv run --no-dev rpa eval check
       - name: Measure search
         run: uv run --no-dev rpa eval retrieval | tee retrieval.txt
-      - run: printf '## Search\n```\n%s\n```\n' "$(cat retrieval.txt)" >> "$GITHUB_STEP_SUMMARY"
+      - run: sed 's/^/    /' retrieval.txt >> "$GITHUB_STEP_SUMMARY"
   answer:
     needs: prepare
     runs-on: ubuntu-latest
@@ -60,7 +60,7 @@ jobs:
         run: uv run --no-dev rpa eval run eval_runs/ci --arms "$ARMS" --only "${ONLY:-F01}" --yes
       - name: Answer the rest
         run: |
-          for attempt in 1 2 3; do
+          for _ in 1 2 3; do
             uv run --no-dev rpa eval run eval_runs/ci --arms "$ARMS" --only "$ONLY" --yes && exit 0
             sleep 60
           done
