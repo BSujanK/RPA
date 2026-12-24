@@ -10,9 +10,9 @@ import { type Run, advance, newRun, shortName, stops } from "./run";
 import { Trip } from "./Trip";
 
 const EXAMPLES: [string, string][] = [
-  ["How do LongMemEval and LoCoMo differ in the way they evaluate agent memory?", "Compares two papers"],
-  ["What accuracy does MemGPT reach on deep memory retrieval with GPT-4 Turbo?", "One fact from a table"],
-  ["How does Memory-R1 use reinforcement learning to manage memory?", "Needs a paper that is not here yet"],
+  ["How do Mem0 and MemInsight differ in what they store about a conversation?", "Compares two papers"],
+  ["Which embedding model did Voyager use for its skill library?", "One fact"],
+  ["What does Mem-alpha train an agent to do, and how is it rewarded?", "Needs a paper that is not here yet"],
 ];
 interface Past { id: string; question: string; at: number }
 const PAST = "rpa-past", THEME = "rpa-theme";

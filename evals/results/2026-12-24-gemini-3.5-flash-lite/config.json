@@ -1,0 +1,28 @@
+{
+  "questions": "0bb9b3fab3e9",
+  "commit": "e01b5be",
+  "settings": {
+    "corpus_file": "corpus/papers.yaml",
+    "model": "gemini-3.5-flash-lite",
+    "answer_effort": "medium",
+    "helper_effort": "low",
+    "max_output_tokens": 16000,
+    "llm_timeout_s": 120.0,
+    "embed_model": "BAAI/bge-small-en-v1.5",
+    "docling_artifacts": "models",
+    "retrieval_mode": "hybrid",
+    "top_k": 12,
+    "arxiv_results": 5,
+    "max_section_chars": 24000,
+    "max_tool_calls": 5,
+    "deadline_s": 240.0,
+    "max_cost_usd": 0.75,
+    "arxiv_min_interval_s": 3.0,
+    "arxiv_cache_hours": 24.0,
+    "max_pdf_mb": 40,
+    "max_pdf_pages": 60,
+    "max_concurrent_questions": 4,
+    "daily_budget_usd": 0.0,
+    "trace_days": 0
+  }
+}
