@@ -1,7 +1,8 @@
 """Google's Gemini behind the same interface as Claude, so either can answer.
 
-Free keys allow a few requests a minute, so a full quota is waited out here. The wait is recorded apart from the
-time the question really took: a comparison in seconds must not measure someone's quota.
+Free keys allow a few requests a minute, so a full quota is waited out here, as are overload and dropped
+connections. That time is recorded apart from what the question really took: a comparison in seconds must not measure
+someone's quota or Google's bad day.
 """
 
 import json
@@ -23,7 +24,7 @@ _BROKEN = {
     "OTHER",
 }  # fmt: skip
 _BUSY = (429, 500, 502, 503, 504)
-MAX_WAIT = 180.0  # seconds one call may spend waiting for quota
+MAX_WAIT = 400.0  # seconds one call may lose to full quotas, overload and dropped connections
 
 
 class Gemini:
@@ -113,28 +114,33 @@ class Gemini:
     def _send(
         self, contents: list[types.Content], config: types.GenerateContentConfig, spent: Usage
     ) -> tuple[types.GenerateContentResponse, float]:
-        waited = 0.0
-        for attempt in range(8):
+        waited, unreachable = 0.0, 0
+        for attempt in range(10):
+            tried = time.monotonic()
             try:
                 reply = self.client.models.generate_content(model=self.model, contents=contents, config=config)
                 return reply, waited
-            except errors.APIError as e:
+            except Exception as e:
+                # What a failed attempt took is Google's time, not the question's.
+                waited += time.monotonic() - tried
                 failed = spent + Usage(waited_s=waited)
-                if e.code in (401, 403) or "API key" in str(e.message):
-                    raise LLMNotConfigured(f"the Gemini API rejected the key: {e.message}", failed) from e
-                if "PerDay" in json.dumps(e.details, default=str):
-                    raise LLMQuotaUsed(f"today's Gemini quota for {self.model} is used up", failed) from e
-                pause = _retry_delay(e) or min(60.0, 4.0 * 2**attempt)
-                if e.code not in _BUSY or waited + pause > MAX_WAIT:
-                    raise LLMError(f"the Gemini API answered {e.code}: {e.message}", failed) from e
+                if isinstance(e, errors.APIError):
+                    if e.code in (401, 403) or "API key" in str(e.message):
+                        raise LLMNotConfigured(f"the Gemini API rejected the key: {e.message}", failed) from e
+                    if "PerDay" in json.dumps(e.details, default=str):
+                        raise LLMQuotaUsed(f"today's Gemini quota for {self.model} is used up", failed) from e
+                    if e.code not in _BUSY:
+                        raise LLMError(f"the Gemini API answered {e.code}: {e.message}", failed) from e
+                    problem, pause = f"answered {e.code}: {e.message}", _retry_delay(e) or min(60.0, 4.0 * 2**attempt)
+                elif isinstance(e, OSError) or type(e).__module__.startswith(("httpx", "httpcore")):
+                    unreachable += 1
+                    problem, pause = f"could not be reached ({type(e).__name__})", 2.0 * unreachable
+                else:
+                    raise
+                if unreachable > 3 or waited + pause > MAX_WAIT:
+                    raise LLMError(f"the Gemini API {problem}", failed) from e
                 self._sleep(pause)
                 waited += pause
-            except (OSError, genai.errors.UnknownApiResponseError) as e:
-                raise LLMError("the Gemini API could not be reached", spent + Usage(waited_s=waited)) from e
-            except Exception as e:
-                if type(e).__module__.startswith(("httpx", "httpcore")):
-                    raise LLMError("the Gemini API could not be reached", spent + Usage(waited_s=waited)) from e
-                raise
         raise LLMError("the Gemini API stayed busy; try again later", spent + Usage(waited_s=waited))
 
 

@@ -19,7 +19,8 @@ ANSWER_SCHEMA: dict[str, Any] = {
         },
         "answer": {
             "type": "string",
-            "description": "The answer in Markdown. Put a marker such as [1] after each statement it supports.",
+            "description": "The answer in Markdown. Put a marker such as [1] after each statement it supports. "
+            "Start each paragraph, list item and table row on a new line, with a blank line before a list or table.",
         },
         "citations": {
             "type": "array",

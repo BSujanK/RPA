@@ -23,6 +23,8 @@ PRICES: dict[str, tuple[float, float, float]] = {
     "gemini-4-neon": (3, 15, 0.15),
     "gemini-helium": (1.50, 7.50, 0.075),
     "gemini-4-hydrogen": (1.50, 7.50, 0.075),
+    "gemini-3.5-flash-lite": (0.30, 2.50, 0.03),
+    "gemini-3.1-flash-lite": (0.25, 1.50, 0.025),
 }
 _DEAREST = max(PRICES.values(), key=lambda p: p[1])
 

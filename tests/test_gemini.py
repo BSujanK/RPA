@@ -42,6 +42,8 @@ def gemini(*replies):
     def handler(request):
         sent.append(json.loads(request.content))
         r = queue.pop(0)
+        if isinstance(r, Exception):
+            raise r
         return r if isinstance(r, httpx2.Response) else httpx2.Response(200, json=r)
 
     http = httpx2.Client(transport=httpx2.MockTransport(handler))
@@ -80,7 +82,7 @@ def test_reasoning_and_code_fences_stay_out_of_the_answer():
 def test_a_full_quota_is_waited_out_and_not_counted_as_work():
     g, _, slept = gemini(error(429, retryDelay="20s"), reply({"text": "{}"}))
     r = g.call(**ASK, messages=Q)
-    assert slept == [21.0] and r.usage.waited_s == 21.0
+    assert slept == [21.0] and r.usage.waited_s == pytest.approx(21.0, abs=0.5)
 
 
 def test_a_used_up_day_stops_everything():
@@ -113,3 +115,13 @@ def test_broken_replies_are_retried_and_blocked_ones_are_not():
 def test_the_model_name_chooses_the_provider():
     assert isinstance(connect_model("gemini-x", max_tokens=1, timeout_s=1), Gemini)
     assert not isinstance(connect_model("claude-opus-5-6", max_tokens=1, timeout_s=1), Gemini)
+
+
+def test_a_dropped_connection_is_tried_again_but_not_for_ever():
+    lost = httpx2.ReadTimeout("slow")
+    g, sent, _ = gemini(lost, lost, reply({"text": "{}"}))
+    assert g.call(**ASK, messages=Q).text == "{}" and len(sent) == 3
+    g, sent, _ = gemini(*[lost] * 9)
+    with pytest.raises(LLMError, match="could not be reached \\(ReadTimeout\\)"):
+        g.call(**ASK, messages=Q)
+    assert len(sent) == 4
