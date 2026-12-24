@@ -10,3 +10,4 @@ dist/
 /data/
 /runs/
 /eval_runs/
+node_modules/

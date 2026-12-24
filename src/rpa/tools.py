@@ -65,6 +65,7 @@ class ToolOutput:
         """What the trace records; the full passages are stored once, under the run's evidence."""
         found = [
             {"id": p.evidence_id, "paper": p.chunk.paper_id, "section": p.chunk.section, "page": p.chunk.page}
+            | ({"title": p.chunk.title} if p.source == "arxiv" else {})
             for p in self.passages
         ]
         return {"passages": found} if found else {"message": self.text[:500]}

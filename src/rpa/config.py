@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     qdrant_api_key: str = ""
 
     # Models
-    model: str = "claude-opus-5-6"
+    model: str = "gemini-helium"  # a Gemini or Claude model; the name decides which API is used
     answer_effort: Effort = "medium"
     helper_effort: Effort = "low"  # grading and routing
     max_output_tokens: int = 16_000

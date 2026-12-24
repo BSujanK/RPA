@@ -43,7 +43,7 @@ class Run:
         s = self.box.settings
         if self.calls_left <= 0:
             return "tool budget used"
-        if self.trace.elapsed > s.deadline_s:
+        if self.trace.worked > s.deadline_s:
             return "time limit reached"
         if self.trace.usage.cost_usd > s.max_cost_usd:
             return "cost limit reached"

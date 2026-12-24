@@ -21,6 +21,19 @@ jobs:
       - run: uv run pytest
       - name: Check the workflow files
         run: uvx --from 'actionlint-py==1.7.12.*' actionlint
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Check that the built page in src/rpa/static is up to date
+        run: test -z "$(git status --porcelain ../src/rpa/static)" || { git status --short; exit 1; }
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 30

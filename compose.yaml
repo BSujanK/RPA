@@ -23,7 +23,10 @@ services:
     environment:
       RPA_QDRANT_URL: http://qdrant:6333
       RPA_API_KEYS: ${RPA_API_KEYS:?set RPA_API_KEYS in .env to a long random string}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY in .env}
+      # One of these, for the model that RPA_MODEL names.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      RPA_MODEL: ${RPA_MODEL:-gemini-helium}
       RPA_DAILY_BUDGET_USD: ${RPA_DAILY_BUDGET_USD:-20}
       RPA_TRACE_DAYS: ${RPA_TRACE_DAYS:-30}
     volumes:

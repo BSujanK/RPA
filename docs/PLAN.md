@@ -124,11 +124,13 @@ Message history is append-only, so prompt caching works and thinking blocks stay
 | `arxiv.py` | API client: throttle, cache, back-off; PDF download |
 | `parsing.py`, `structure.py` | PDF → Docling JSON; Docling JSON → section tree and chunks |
 | `embed.py`, `index.py`, `library.py` | Vectors; Qdrant; parsed papers on disk and section lookup |
-| `llm.py`, `prompts.py` | One Claude wrapper: stop reasons, usage, cost |
+| `llm.py`, `gemini.py`, `prompts.py` | Claude and Gemini behind one interface: stop reasons, quota, usage, cost |
 | `tools.py`, `answer.py`, `tables.py`, `trace.py` | The three tools; answer contract and verifier; damaged table rows; traces |
 | `ops.py` | Daily spending limit, request log, removal of old traces |
 | `baseline.py`, `agent.py`, `router.py`, `service.py` | The answerers and the façade over them |
-| `api.py`, `static/index.html`, `cli.py`, `inspection.py` | Interfaces |
+| `web/`, built into `static/` | The web page |
+| `pages.py` | A page of a paper as a picture, with a quote marked on it |
+| `api.py`, `cli.py`, `inspection.py` | Interfaces |
 | `evaluation/` | Runner, blind scoring, report |
 
 ## 7. Tasks

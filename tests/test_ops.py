@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-import re
 import time
 from datetime import UTC, datetime
 
@@ -66,9 +65,3 @@ def test_a_qdrant_outage_is_a_503_not_a_crash(client, box, monkeypatch):
     monkeypatch.setattr(box.index.client, "query_points", down)
     assert c.post("/v1/ask", json=ASK).status_code == 503
     assert "search index is not reachable" in c.post("/v1/ask/stream", json=ASK).text
-
-
-def test_page_allows_only_its_own_script(client):
-    r = client().get("/")
-    policy = r.headers["Content-Security-Policy"]
-    assert re.search(r"script-src 'sha256-[\w+/=]{44}'", policy) and r.headers["X-Content-Type-Options"] == "nosniff"

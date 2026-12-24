@@ -1,12 +1,10 @@
 """HTTP API and the web page. Answers can be streamed step by step as server-sent events."""
 
-import base64
-import hashlib
 import hmac
 import json
 import logging
 import queue
-import re
+import secrets
 import threading
 import time
 import traceback
@@ -15,29 +13,47 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__, ops
+from .arxiv import find_ids
 from .config import Settings, get_settings
 from .index import INDEX_DOWN, IndexNotReady
 from .llm import LLMError, LLMNotConfigured
-from .models import Result
+from .models import PaperMeta, Result
+from .pages import PageView, view
 from .service import MAX_QUESTION, Assistant, Mode
+from .structure import FRONT_MATTER
+from .tools import Toolbox
 from .trace import Step, TraceRecord, load
 
-_PAGE = Path(__file__).parent / "static" / "index.html"
-# The page's one script is allowed by its hash, so a script that slipped into an answer would not run.
-_SCRIPT = base64.b64encode(
-    hashlib.sha256(re.findall(r"<script>(.*?)</script>", _PAGE.read_text(), re.S)[0].encode()).digest()
-).decode()
+_STATIC = Path(__file__).parent / "static"
 _PAGE_HEADERS = {
-    "Content-Security-Policy": f"default-src 'none'; script-src 'sha256-{_SCRIPT}'; style-src 'unsafe-inline'; "
-    "connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    # Only the files shipped with the server run, so a script that slipped into an answer would not.
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
+    "frame-ancestors 'none'",
     "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-cache",
 }
 _INDEX_DOWN = "the search index is not reachable; try again shortly"
+
+
+class Stopped(Exception):
+    """The reader pressed Stop."""
+
+
+class PaperInfo(BaseModel):
+    paper_id: str
+    short: str
+    title: str
+    year: str
+    url: str
+    pages: int = 0
+    sections: list[dict[str, Any]] = []
 
 
 class Question(BaseModel):
@@ -49,6 +65,7 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
     settings = settings or get_settings()
     slots = threading.BoundedSemaphore(settings.max_concurrent_questions)
     budget = ops.DailyBudget(settings.daily_budget_usd, settings.runs_dir)
+    running: dict[str, threading.Event] = {}  # streamed questions that can still be stopped
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -63,6 +80,7 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
         stop.set()
 
     app = FastAPI(title="Research Paper Assistant", version=__version__, lifespan=lifespan)
+    app.state.running = running
 
     def authorise(authorization: Annotated[str, Header()] = "") -> None:
         keys = settings.api_key_set
@@ -78,7 +96,12 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
         if not slots.acquire(blocking=False):
             raise HTTPException(429, "too many questions at once; try again shortly", {"Retry-After": "10"})
 
-    def answer(q: Question, request: Request, show: Callable[[Step], None] | None = None) -> Result:
+    def answer(
+        q: Question,
+        request: Request,
+        show: Callable[[Step], None] | None = None,
+        begin: Callable[[Step], None] | None = None,
+    ) -> Result:
         """Asks, and logs how it went without logging what was asked."""
         started = time.monotonic()
         key = ops.key_name(request.headers.get("authorization", "").removeprefix("Bearer "))
@@ -89,10 +112,10 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
                 show(s)
 
         try:
-            r: Result = request.app.state.assistant.ask(q.question, q.mode, on_step)
+            r: Result = request.app.state.assistant.ask(q.question, q.mode, on_step, begin)
         except Exception as e:
             seconds = round(time.monotonic() - started, 2)
-            expected = isinstance(e, (LLMError, IndexNotReady, ValueError))
+            expected = isinstance(e, (LLMError, IndexNotReady, ValueError, Stopped))
             detail = {} if expected else {"trace": traceback.format_exc()}
             ops.event("failed", logging.ERROR, key=key, seconds=seconds, error=type(e).__name__, **detail)
             raise
@@ -138,14 +161,26 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
 
     @app.post("/v1/ask/stream", dependencies=guarded)
     def ask_stream(q: Question, request: Request) -> StreamingResponse:
-        """Events: `step` for each finished step, then one `result` or one `error`."""
+        """Events: `open` with an ID for stopping, `start` and `step` as each step begins and ends, then one
+        `result`, `error` or `stopped`."""
         take_slot()
+        stream_id, stop = secrets.token_urlsafe(16), threading.Event()
+        running[stream_id] = stop
         events: queue.Queue[tuple[str, dict[str, Any]] | None] = queue.Queue()
+
+        events.put(("open", {"id": stream_id}))
+
+        def begin(s: Step) -> None:
+            if stop.is_set():
+                raise Stopped("stopped by the reader")
+            events.put(("start", _brief(s)))
 
         def work() -> None:
             try:
-                result = answer(q, request, lambda s: events.put(("step", _brief(s))))
+                result = answer(q, request, lambda s: events.put(("step", _brief(s))), begin)
                 events.put(("result", result.model_dump()))
+            except Stopped:
+                events.put(("stopped", {}))
             except (LLMError, IndexNotReady, ValueError) as e:
                 events.put(("error", {"detail": str(e)}))
             except INDEX_DOWN:
@@ -153,6 +188,7 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
             except Exception:  # already logged
                 events.put(("error", {"detail": "something went wrong on the server; its log has the details"}))
             finally:
+                running.pop(stream_id, None)
                 slots.release()  # held by the work, not the connection: a reader who leaves frees nothing early
                 events.put(None)
 
@@ -170,12 +206,33 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
         threading.Thread(target=work, daemon=True).start()
         return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
+    @app.post("/v1/ask/{stream_id}/stop", dependencies=guarded, status_code=204)
+    def stop(stream_id: str) -> None:
+        """Ends a streamed question before its next step. The step in progress is finished and paid for."""
+        if event := running.get(stream_id):
+            event.set()
+
     @app.get("/v1/papers", dependencies=guarded)
-    def papers(request: Request) -> list[dict[str, str]]:
-        return [
-            {"paper_id": p.paper_id, "short": p.short, "title": p.title, "year": p.published, "url": p.url}
-            for p in request.app.state.assistant.box.papers.values()
-        ]
+    def papers(request: Request) -> list[PaperInfo]:
+        box = request.app.state.assistant.box
+        return [_info(box, p) for p in box.papers.values()]
+
+    @app.get("/v1/papers/{paper_id}", dependencies=guarded)
+    def paper(paper_id: str, request: Request) -> PaperInfo:
+        """Any paper on disk: an indexed one, or one the agent opened from arXiv."""
+        box = request.app.state.assistant.box
+        meta = box.papers.get(paper_id) or PaperMeta(paper_id=paper_id, title="")
+        if find_ids(paper_id) != [paper_id] or not box.library.parsed(meta):
+            raise HTTPException(404, "no such paper")
+        return _info(box, meta)
+
+    @app.get("/v1/papers/{paper_id}/pages/{page}", dependencies=guarded)
+    def page_view(paper_id: str, page: int, request: Request, quote: str = Query("", max_length=1000)) -> PageView:
+        """A picture of one page, with the quote's place on it."""
+        library = request.app.state.assistant.box.library
+        if find_ids(paper_id) != [paper_id] or not (pdf := library.pdf_path(paper_id)).exists():
+            raise HTTPException(404, "the PDF is not on this server")
+        return view(pdf, page, quote)
 
     @app.get("/v1/runs/{run_id}", dependencies=guarded)
     def run(run_id: str) -> TraceRecord:
@@ -195,10 +252,35 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
         return {"status": "ready", "passages": index.count()}
 
     @app.get("/", include_in_schema=False)
-    def page() -> FileResponse:
-        return FileResponse(_PAGE, headers=_PAGE_HEADERS)
+    def home() -> FileResponse:
+        return FileResponse(_STATIC / "index.html", headers=_PAGE_HEADERS)
+
+    app.mount("/assets", Assets(directory=_STATIC / "assets"), name="assets")
 
     return app
+
+
+class Assets(StaticFiles):
+    """File names carry a hash of their content, so browsers may keep them."""
+
+    def file_response(self, *args: Any, **kwargs: Any) -> Any:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
+def _info(box: Toolbox, meta: PaperMeta) -> PaperInfo:
+    info = PaperInfo(paper_id=meta.paper_id, short=meta.short, title=meta.title, year=meta.published[:4], url=meta.url)
+    if box.library.parsed(meta):
+        parsed = box.library.get(meta)
+        info.pages = parsed.pages
+        info.title = meta.title or parsed.meta.title
+        info.sections = [
+            {"name": f"{s.number} {s.name}".strip(), "page": s.page}
+            for s in parsed.sections
+            if s.depth == 1 and s.name != FRONT_MATTER
+        ]
+    return info
 
 
 def _brief(s: Step) -> dict[str, Any]:

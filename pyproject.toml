@@ -10,6 +10,7 @@ dependencies = [
     "docling>=2.159,<3",
     "fastapi>=0.168",
     "fastembed>=0.10",
+    "google-genai>=3.12,<4",
     "httpx>=0.29",
     "langgraph>=1.3,<2",
     "pydantic>=2.14",
@@ -28,7 +29,14 @@ dependencies = [
 rpa = "rpa.cli:main"
 
 [dependency-groups]
-dev = ["mypy", "pytest", "ruff", "types-PyYAML", "types-defusedxml"]
+dev = [
+    "fpdf2>=2.9.0",
+    "mypy",
+    "pytest",
+    "ruff",
+    "types-PyYAML",
+    "types-defusedxml",
+]
 
 # Docling needs PyTorch, but RPA parses on the CPU. The default Linux build adds about 4 GB of GPU libraries.
 [tool.uv.sources]

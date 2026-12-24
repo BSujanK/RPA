@@ -10,7 +10,7 @@ from .config import Settings
 from .embed import FastEmbedder
 from .index import PaperIndex, connect
 from .library import Library, load_manifest
-from .llm import LLM, Claude
+from .llm import LLM, connect_model
 from .models import Result
 from .parsing import DoclingParser
 from .tools import Toolbox
@@ -44,7 +44,7 @@ class Assistant:
             library = open_library(settings)
             box = Toolbox(settings, open_index(settings), library, library.arxiv, load_manifest(settings.corpus_file))
         self.box = box
-        self.llm: LLM = llm or Claude(
+        self.llm: LLM = llm or connect_model(
             settings.model, max_tokens=settings.max_output_tokens, timeout_s=settings.llm_timeout_s
         )
 
@@ -53,7 +53,14 @@ class Assistant:
         """Built once: it must be identical on every call for the prompt cache to work."""
         return prompts.agent(list(self.box.papers.values()), self.box.library, self.settings.max_tool_calls)
 
-    def ask(self, question: str, mode: Mode = "auto", on_step: Callable[[Step], None] | None = None) -> Result:
+    def ask(
+        self,
+        question: str,
+        mode: Mode = "auto",
+        on_step: Callable[[Step], None] | None = None,
+        on_start: Callable[[Step], None] | None = None,
+    ) -> Result:
+        """`on_start` and `on_step` see each step begin and end. An exception raised by either ends the run."""
         question = question.strip()
         if not question:
             raise ValueError("the question is empty")
@@ -62,7 +69,8 @@ class Assistant:
         if mode not in get_args(Mode):
             raise ValueError(f"unknown mode: {mode}")
         self.box.index.require()
-        with Trace(question, mode, self.settings.runs_dir, model=self.settings.model, on_step=on_step) as trace:
+        runs, model = self.settings.runs_dir, self.settings.model
+        with Trace(question, mode, runs, model=model, on_step=on_step, on_start=on_start) as trace:
             used, why = str(mode), ""
             if mode == "rag":
                 answer = baseline.answer(question, self.box, self.llm, trace)
@@ -77,7 +85,7 @@ class Assistant:
                 answer=answer,
                 route=why,
                 tool_calls=trace.tool_calls,
-                seconds=round(trace.elapsed, 2),
+                seconds=round(trace.worked, 2),
                 usage=trace.usage,
             )
             trace.record.result = result

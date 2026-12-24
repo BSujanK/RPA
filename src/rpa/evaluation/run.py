@@ -147,7 +147,7 @@ def closed_book(assistant: Assistant, question: str) -> Result:
         answer = Answer(status="unsupported" if data["known"] else "not_found", text=data["answer"], citations=[])
         result = Result(
             run_id=trace.run_id, question=question, mode="closed_book", answer=answer,
-            tool_calls=0, seconds=round(trace.elapsed, 2), usage=trace.usage,
+            tool_calls=0, seconds=round(trace.worked, 2), usage=trace.usage,
         )  # fmt: skip
         trace.record.result = result
     return result
@@ -156,7 +156,7 @@ def closed_book(assistant: Assistant, question: str) -> Result:
 def _route(assistant: Assistant, q: Question) -> Route:
     with Trace(q.question, "route", assistant.settings.runs_dir, model=assistant.settings.model) as trace:
         route, _ = classify(q.question, assistant.box, assistant.llm, trace)
-    return Route(question_id=q.id, route=route, usage=trace.usage, seconds=round(trace.elapsed, 2))
+    return Route(question_id=q.id, route=route, usage=trace.usage, seconds=round(trace.worked, 2))
 
 
 def _lines(path: Path) -> list[str]:

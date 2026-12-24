@@ -9,7 +9,7 @@ The included collection is 25 arXiv papers on memory for LLM agents.
 ## Results so far
 
 **The agent has not been compared with plain RAG yet.** The 30 questions, the runner, blind scoring and the report are
-ready, but nobody has run them against the live model or scored the answers. The model has only been tested with
+ready, but nobody has run them against the live model or scored the answers. Both model adapters have only been tested with
 scripted replies. So this README does not say which questions justify the agent's extra calls; [the evaluation](#evaluation)
 will.
 
@@ -17,11 +17,12 @@ What has been measured: [how well search finds things](docs/RETRIEVAL.md) and [h
 
 ## Start
 
-You need Python 3.12 or 3.13, [uv](https://docs.astral.sh/uv/), about 5 GB of disk, and a Claude API account.
+You need Python 3.12 or 3.13, [uv](https://docs.astral.sh/uv/), about 5 GB of disk, and a [Gemini API key](https://aistudio.google.com/apikey). A Claude
+key works too.
 
 ```bash
 uv sync
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+cp .env.example .env   # then put your key after GEMINI_API_KEY=
 uv run rpa ingest
 uv run rpa ask "How do LongMemEval and LoCoMo differ in the way they evaluate agent memory?"
 ```
@@ -66,6 +67,12 @@ agent takes over from what was already found.
 | `not_found` | The papers do not cover it |
 | `unsupported` | No quote could be verified. Do not rely on it. |
 
+### The web page
+
+The map on the right has one cell for each page of each paper. While a question is being answered, a route is drawn
+through the pages that were read, and the pages that were quoted turn yellow. Choose a quote to see the real page with
+the words marked on it, or any cell to read that page. Type `@` to pick a paper by name.
+
 ## What to be careful about
 
 - A verified quote proves that the words are in the paper. It does not prove that the sentence citing them is right.
@@ -103,14 +110,14 @@ check the gold answers as you score.
 
 The order of the two systems is mixed from question to question, so neither always gets the colder start.
 
-To run the first step on GitHub, add the repository secret `ANTHROPIC_API_KEY`, start the **Evaluation** workflow, and
+To run the first step on GitHub, add the repository secret `GEMINI_API_KEY`, start the **Evaluation** workflow, and
 download its `eval-run` artifact. It tries one question before paying for the rest, and removes the papers' text from
 the traces.
 
 ## Running it as a service
 
 ```bash
-cp .env.example .env   # then fill in both keys
+cp .env.example .env   # then fill in GEMINI_API_KEY and RPA_API_KEYS
 docker compose run --rm app ingest
 docker compose up -d
 ```
@@ -127,14 +134,24 @@ curl http://127.0.0.1:8000/v1/ask -H "Authorization: Bearer $RPA_API_KEYS" -H "C
 `/v1/ask/stream` sends each step as it happens, `/v1/runs/{id}` returns a trace, `/healthz` and `/readyz` are for
 monitoring, and `/docs` describes the rest.
 
-**About the model.** The default is `claude-opus-5-6`, which needs 30-day data retention. If your organisation has zero
-data retention, set `RPA_MODEL=claude-opus-5-5`. When a safety filter declines a request, Anthropic retries it on
-another Claude model; this is switched on in `llm.py`.
+**About the model.** The name in `RPA_MODEL` decides which API is used. The default, `gemini-helium`, needs
+`GEMINI_API_KEY` and has a free tier. Free keys allow few requests a minute and a day: RPA waits when the minute is
+full, keeps that wait out of the reported seconds, and stops with a message when the day is used up. Google may use what
+you send on the free tier to improve its products. For Claude, set `RPA_MODEL=claude-opus-5-6` and `ANTHROPIC_API_KEY`.
+That model needs 30-day data retention; without it, use `claude-opus-5-5`. If a safety filter declines a request to
+Claude, Anthropic retries it on another Claude model. The dollar figures are list prices, also when a free key was used.
 
 ## Development
 
 ```bash
 uv run pytest && uv run ruff check && uv run ruff format --check && uv run mypy
+```
+
+The web page is in `web/` (React, TypeScript, Vite). Its built files are kept in `src/rpa/static`, so running RPA does
+not need Node. After changing it, build it and commit both. `npm run dev` works against a running `rpa serve`.
+
+```bash
+cd web && npm ci && npm test && npm run build
 ```
 
 The tests need no network, API key, or papers. [`docs/PLAN.md`](docs/PLAN.md) records the design and why it was chosen.

@@ -17,6 +17,12 @@ PRICES: dict[str, tuple[float, float, float]] = {
     "claude-opus-4-8": (5, 25, 0.50),
     "claude-sonnet-5-6": (2, 10, 0.10),
     "claude-haiku-5-5": (0.10, 0.50, 0.01),
+    # https://aistudio.google.com/docs/pricing, paid tier, December 2026. Free keys are not charged; the figures then
+    # show what the same tokens would cost.
+    "gemini-4-carbon": (4, 20, 0.20),
+    "gemini-4-neon": (3, 15, 0.15),
+    "gemini-helium": (1.50, 7.50, 0.075),
+    "gemini-4-hydrogen": (1.50, 7.50, 0.075),
 }
 _DEAREST = max(PRICES.values(), key=lambda p: p[1])
 
@@ -148,6 +154,14 @@ class Claude:
             if "auth" in str(e).lower() or "credential" in str(e).lower() or "api_key" in str(e).lower():
                 raise LLMNotConfigured("no Claude credential found; set ANTHROPIC_API_KEY", spent) from e
             raise
+
+
+def connect_model(model: str, *, max_tokens: int, timeout_s: float) -> LLM:
+    if model.startswith("gemini"):
+        from .gemini import Gemini
+
+        return Gemini(model, max_tokens=max_tokens, timeout_s=timeout_s)
+    return Claude(model, max_tokens=max_tokens, timeout_s=timeout_s)
 
 
 def cost(model: str, usage: Usage) -> float:

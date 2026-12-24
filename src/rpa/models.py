@@ -69,6 +69,7 @@ class Usage(BaseModel):
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
     cost_usd: float = 0.0
+    waited_s: float = 0.0  # spent waiting for the model provider's rate limit
 
     @property
     def total_tokens(self) -> int:

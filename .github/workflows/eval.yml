@@ -1,6 +1,6 @@
 # Runs the 30 questions through both systems. Started by hand, because the second job makes paid API calls.
 # `prepare` needs no key: it parses the papers and checks the questions and the search. `answer` needs the repository
-# secret ANTHROPIC_API_KEY; if it is missing, add it and choose "Re-run failed jobs". Scoring is done by a person.
+# secret GEMINI_API_KEY; if it is missing, add it and choose "Re-run failed jobs". Scoring is done by a person.
 name: Evaluation
 on:
   workflow_dispatch:
@@ -8,6 +8,9 @@ on:
       only:
         description: Question IDs, comma-separated. Empty runs all 30.
         default: ""
+      model:
+        description: Gemini or Claude model. Claude needs the secret ANTHROPIC_API_KEY.
+        default: gemini-helium
       arms:
         description: Systems to run.
         default: rag,agent,closed_book
@@ -39,14 +42,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      RPA_MODEL: ${{ inputs.model }}
       ONLY: ${{ inputs.only }}
       ARMS: ${{ inputs.arms }}
     steps:
       - name: Check that the API key is set
         run: |
-          test -n "$ANTHROPIC_API_KEY" && exit 0
-          echo "::error::Add the repository secret ANTHROPIC_API_KEY, then choose Re-run failed jobs."
+          case "$RPA_MODEL" in
+            gemini*) name=GEMINI_API_KEY key="$GEMINI_API_KEY" ;;
+            *) name=ANTHROPIC_API_KEY key="$ANTHROPIC_API_KEY" ;;
+          esac
+          test -n "$key" && exit 0
+          echo "::error::Add the repository secret $name, then choose Re-run failed jobs."
           exit 1
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2

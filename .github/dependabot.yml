@@ -7,6 +7,11 @@ updates:
       python: {patterns: ["*"]}
     ignore:
       - {dependency-name: typer, versions: [">=0.28"]}  # Docling does not accept it yet
+  - package-ecosystem: npm
+    directory: /web
+    schedule: {interval: monthly}
+    groups:
+      web: {patterns: ["*"]}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: monthly}

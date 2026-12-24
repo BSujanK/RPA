@@ -49,13 +49,14 @@ class Trace:
         *,
         model: str = "",
         on_step: Callable[[Step], None] | None = None,
+        on_start: Callable[[Step], None] | None = None,
     ):
         now = datetime.now(UTC)
         run_id = f"{now:%Y%m%d-%H%M%S}-{secrets.token_hex(4)}"
         self.record = TraceRecord(
             run_id=run_id, question=question, mode=mode, model=model, started=now.isoformat(timespec="seconds")
         )
-        self._dir, self._on_step, self._t0 = runs_dir, on_step, time.monotonic()
+        self._dir, self._on_step, self._on_start, self._t0 = runs_dir, on_step, on_start, time.monotonic()
 
     def __enter__(self) -> "Trace":
         return self
@@ -78,6 +79,11 @@ class Trace:
         return time.monotonic() - self._t0
 
     @property
+    def worked(self) -> float:
+        """Seconds spent on the question, without waits for the model provider's rate limit."""
+        return self.elapsed - self.usage.waited_s
+
+    @property
     def usage(self) -> Usage:
         return sum((s.usage for s in self.record.steps), Usage())
 
@@ -89,6 +95,8 @@ class Trace:
     def step(self, kind: str, name: str, **inputs: Any) -> Iterator[Step]:
         s = Step(i=len(self.record.steps) + 1, kind=kind, name=name, at=round(self.elapsed, 2), input=inputs)
         self.record.steps.append(s)
+        if self._on_start:
+            self._on_start(s)
         try:
             yield s
         except Exception as e:

@@ -27,7 +27,7 @@ def test_stream_sends_each_step_then_the_result(client):
         .text
     )
     events = [e.split("\n") for e in body.strip().split("\n\n")]
-    assert [e[0] for e in events] == ["event: step"] * 5 + ["event: result"]
+    assert [e[0] for e in events] == ["event: open"] + ["event: start", "event: step"] * 5 + ["event: result"]
     assert json.loads(events[-1][1][6:])["tool_calls"] == 1
 
 
