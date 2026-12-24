@@ -91,7 +91,7 @@ The rule is written before the number is known.
 ## 5. Contracts
 
 ```
-search_index(query)               → up to 8 passages from the 25 papers
+search_index(query)               → up to 12 passages from the 25 papers
 read_section(paper_id, section)   → that section and its subsections, as passages
 search_arxiv(query)               → up to 5 papers with abstracts, each a citable passage
 ```
@@ -125,35 +125,35 @@ Message history is append-only, so prompt caching works and thinking blocks stay
 | `parsing.py`, `structure.py` | PDF → Docling JSON; Docling JSON → section tree and chunks |
 | `embed.py`, `index.py`, `library.py` | Vectors; Qdrant; parsed papers on disk and section lookup |
 | `llm.py`, `prompts.py` | One Claude wrapper: stop reasons, usage, cost |
-| `tools.py`, `answer.py`, `trace.py` | The three tools; answer contract and verifier; traces |
+| `tools.py`, `answer.py`, `tables.py`, `trace.py` | The three tools; answer contract and verifier; damaged table rows; traces |
 | `baseline.py`, `agent.py`, `router.py`, `service.py` | The answerers and the façade over them |
-| `api.py`, `static/index.html`, `cli.py`, `inspect.py` | Interfaces |
+| `api.py`, `static/index.html`, `cli.py`, `inspection.py` | Interfaces |
 | `evaluation/` | Runner, blind scoring, report |
 
 ## 7. Tasks
 
 Each ends with passing tests and a commit.
 
-- [ ] **1. Foundations** — packaging, settings, types, arXiv client.
+- [x] **1. Foundations** — packaging, settings, types, arXiv client.
   *Tests:* ID forms (`arXiv:2310.08560v2`, URLs, old-style) normalise; two searches are ≥3 s apart; a repeat hits
   the cache; `429` retries then raises `ArxivUnavailable`; an HTML page saved as `.pdf` is rejected.
-- [ ] **2. Parsing and structure** — section tree, chunker, `rpa inspect`.
+- [x] **2. Parsing and structure** — section tree, chunker, `rpa inspect`.
   *Tests:* `2.1` nests under `2`; a stray heading stays inside its section; appendix `A.1` nests; a table is one
   chunk with its caption; no text lost between document and chunks; every chunk has paper, section, page.
-- [ ] **3. Index** — dense + BM25 in Qdrant, ingestion.
+- [x] **3. Index** — dense + BM25 in Qdrant, ingestion.
   *Tests:* re-ingest leaves no duplicates; reference lists are not searchable; wrong fingerprint is refused.
-- [ ] **4. Corpus check** — ingest 25 papers, look at tables and two-column pages, record findings in `docs/PARSING_QA.md`.
-- [ ] **5. Dev set and retrieval bake-off** — apply the §4 rule, record in `docs/RETRIEVAL.md`.
-- [ ] **6. Answer contract, verifier, LLM wrapper, trace.**
+- [x] **4. Corpus check** — ingest 25 papers, look at tables and two-column pages, record findings in `docs/PARSING_QA.md`.
+- [x] **5. Dev set and retrieval bake-off** — apply the §4 rule, record in `docs/RETRIEVAL.md`.
+- [x] **6. Answer contract, verifier, LLM wrapper, trace.**
   *Tests:* altered quote fails; quote across a line break, ligature, or table cell passes; refusal, truncation and
   schema failure each handled; crash still writes a trace.
-- [ ] **7. Tools and plain RAG.**
-- [ ] **8. Agent.** *Tests:* P2 with 7 parallel calls; P3; weak grade triggers exactly one rewrite; deadline and
+- [x] **7. Tools and plain RAG.**
+- [x] **8. Agent.** *Tests:* P2 with 7 parallel calls; P3; weak grade triggers exactly one rewrite; deadline and
   cost stop the loop; an unlisted paper is refused; arXiv down still yields an answer.
-- [ ] **9. Router, service, CLI, API, web page.** *Tests:* escalation on `not_found`; auth; refuses public bind without keys.
-- [ ] **10. Evaluation** — 30 frozen questions with verified gold quotes, three arms, blind scoring, report, policy simulation.
-- [ ] **11. Delivery** — Dockerfile, compose, CI, evaluation workflow, README.
-- [ ] **12. Final audit** — run everything end to end, re-read the brief line by line, list what was not verified.
+- [x] **9. Router, service, CLI, API, web page.** *Tests:* escalation on `not_found`; auth; refuses public bind without keys.
+- [ ] **10. Evaluation** (built; the live run and the hand scoring are still to do) — 30 frozen questions with verified gold quotes, three arms, blind scoring, report, policy simulation.
+- [x] **11. Delivery** — Dockerfile, compose, CI, evaluation workflow, README.
+- [x] **12. Final audit** — run everything end to end, re-read the brief line by line, list what was not verified.
 
 ## 8. Most likely to bite, and the test that pins each
 

@@ -1,5 +1,6 @@
 """The searchable index, in Qdrant."""
 
+import atexit
 import hashlib
 import warnings
 from typing import Literal
@@ -109,7 +110,9 @@ def connect(url: str, api_key: str, local_path: str) -> QdrantClient:
     if url:
         return QdrantClient(url=url, api_key=api_key or None, timeout=30)
     try:
-        return QdrantClient(path=local_path)
+        client = QdrantClient(path=local_path)
+        atexit.register(client.close)  # left to the interpreter's shutdown, closing prints a stack trace
+        return client
     except RuntimeError as e:
         if "already accessed" in str(e):
             raise IndexNotReady(
