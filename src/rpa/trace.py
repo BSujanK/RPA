@@ -101,8 +101,12 @@ class Trace:
                 self._on_step(s)
 
 
+def is_run_id(text: str) -> bool:
+    return bool(_RUN_ID.match(text))
+
+
 def load(run_id: str, runs_dir: Path) -> TraceRecord | None:
-    if not _RUN_ID.match(run_id):  # run IDs arrive from URLs
+    if not is_run_id(run_id):  # run IDs arrive from URLs
         return None
     path = runs_dir / f"{run_id}.json"
     return TraceRecord.model_validate_json(path.read_text()) if path.exists() else None

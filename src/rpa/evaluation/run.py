@@ -1,6 +1,7 @@
 """Runs the questions through each way of answering and stores what came back."""
 
 import json
+import random
 import subprocess
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -9,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from ..config import Settings
-from ..llm import LLMError
+from ..llm import LLMError, LLMNotConfigured
 from ..models import Answer, Result, Usage
 from ..router import classify
 from ..service import Assistant
@@ -110,7 +111,8 @@ def run(
             # Otherwise a paper read in an earlier run is already parsed, and the time looks better than it is.
             for paper in q.papers:
                 assistant.box.library.forget(paper)
-        for arm in arms:
+        # Which system goes first is mixed, so neither always meets the colder caches or the busier hour.
+        for arm in random.Random(f"order/{q.id}").sample(arms, len(arms)):
             row = Row(question_id=q.id, type=q.type, arm=arm)
             if row.key in finished:
                 continue
@@ -118,8 +120,10 @@ def run(
                 row.result = (
                     closed_book(assistant, q.question) if arm == "closed_book" else assistant.ask(q.question, arm)
                 )
-            except LLMError as e:
-                row.error = str(e)
+            except LLMNotConfigured:
+                raise  # every other question would fail the same way
+            except Exception as e:
+                row.error = str(e) if isinstance(e, LLMError) else f"{type(e).__name__}: {e}"
             store.add(row)
             done(row)
         if q.id not in routed:

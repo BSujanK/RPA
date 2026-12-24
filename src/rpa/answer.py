@@ -67,7 +67,7 @@ def render(passages: list[Passage]) -> str:
     for p in passages:
         c = p.chunk
         page = f' page="{c.page}"' if c.page else ""
-        warning = ' warning="table rows ran together"' if c.kind == "table" and tables.split(c.text)[1] else ""
+        warning = ' warning="some rows damaged"' if c.kind == "table" and tables.split(c.text)[1] else ""
         text = re.sub(r"<(/?)passage", r"<\1 passage", c.text, flags=re.I)
         out.append(
             f'<passage id="{p.evidence_id}" paper="{c.paper_id}" title="{_attr(c.title)}" '
@@ -117,11 +117,11 @@ def check(raw: str, evidence: Evidence) -> tuple[Answer, list[str]]:
         elif chunk.kind == "table":
             readable, damaged = tables.split(chunk.text)
             if damaged and not quote_in(c.quote, readable):
-                c.warning = "The parser ran rows of this table together. Compare the numbers with the PDF."
+                c.warning = "This table was damaged when the PDF was read. Compare the numbers with the PDF."
                 problems.append(
-                    f"[{c.n}] quotes a table row in which several rows ran together, so its numbers may belong to "
-                    "other labels. Support the statement from another passage, or say that this table could not be "
-                    "read reliably and name its page"
+                    f"[{c.n}] quotes a damaged table row: several rows ran together or its label is missing, so its "
+                    "numbers may belong to something else. Support the statement from another passage, or say that "
+                    "this table could not be read reliably and name its page"
                 )
 
     if status != "not_found":

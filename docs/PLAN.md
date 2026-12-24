@@ -126,6 +126,7 @@ Message history is append-only, so prompt caching works and thinking blocks stay
 | `embed.py`, `index.py`, `library.py` | Vectors; Qdrant; parsed papers on disk and section lookup |
 | `llm.py`, `prompts.py` | One Claude wrapper: stop reasons, usage, cost |
 | `tools.py`, `answer.py`, `tables.py`, `trace.py` | The three tools; answer contract and verifier; damaged table rows; traces |
+| `ops.py` | Daily spending limit, request log, removal of old traces |
 | `baseline.py`, `agent.py`, `router.py`, `service.py` | The answerers and the façade over them |
 | `api.py`, `static/index.html`, `cli.py`, `inspection.py` | Interfaces |
 | `evaluation/` | Runner, blind scoring, report |

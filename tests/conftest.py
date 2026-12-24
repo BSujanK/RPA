@@ -1,9 +1,11 @@
 import json
 
 import pytest
+from fastapi.testclient import TestClient
 from qdrant_client import QdrantClient
 
 from rpa import prompts
+from rpa.api import create_app
 from rpa.arxiv import ArxivUnavailable
 from rpa.config import Settings
 from rpa.embed import HashEmbedder
@@ -156,3 +158,15 @@ def ask(settings, box):
         return assistant.ask(question, mode, on_step)
 
     return run
+
+
+@pytest.fixture
+def client(settings, box):
+    def make(llm=None, **changes):
+        for k, v in changes.items():
+            setattr(settings, k, v)
+        c = TestClient(create_app(settings, Assistant(settings, box=box, llm=llm or ScriptedLLM(say()))))
+        c.__enter__()
+        return c
+
+    return make

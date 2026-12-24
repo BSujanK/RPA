@@ -82,6 +82,10 @@ def run_(
         )
     store.start(settings, QUESTIONS)
     run(Assistant(settings), found, store, [a for a in ARMS if a in chosen], _progress)
+    failed = [r.key for r in store.rows() if not r.result]
+    if failed:
+        console.print(f"[red]{len(failed)} failed: {', '.join(failed)}.[/] Run the same command again to retry them.")
+        raise typer.Exit(1)
     spent = sum(r.result.usage.cost_usd for r in store.rows() if r.result)
     console.print(f"Saved in {store.folder}. Answers cost ${spent:.2f}. Next: rpa eval score {store.folder}")
 

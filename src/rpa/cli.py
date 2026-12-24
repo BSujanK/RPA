@@ -1,5 +1,6 @@
 """Command line."""
 
+import logging
 import sys
 from pathlib import Path
 from typing import Annotated
@@ -105,6 +106,8 @@ def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
     if host not in _LOOPBACK and not get_settings().api_key_set:
         console.print("[red]Refusing to listen beyond this machine without API keys. Set RPA_API_KEYS.[/]")
         raise typer.Exit(2)
+    logging.basicConfig(level=logging.WARNING, format="%(message)s")
+    logging.getLogger("rpa").setLevel(logging.INFO)
     uvicorn.run(create_app(), host=host, port=port)
 
 

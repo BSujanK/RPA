@@ -69,12 +69,14 @@ agent takes over from what was already found.
 ## What to be careful about
 
 - A verified quote proves that the words are in the paper. It does not prove that the sentence citing them is right.
-- Numbers from tables need checking against the PDF. Rows that were parsed together are detected and flagged, but a
-  wrong row label is not. [Details](docs/PARSING_QA.md).
+- Numbers from tables need checking against the PDF. Rows that were parsed together or lost their label are
+  detected and flagged, but a wrong label is not. [Details](docs/PARSING_QA.md).
 - arXiv sometimes refuses searches from shared cloud addresses. RPA waits and retries, then says that new papers could
   not be checked.
-- Traces in `runs/` hold questions and passages from papers. Nothing deletes them.
-- API keys are shared secrets with no per-user limits. There is a limit on questions at once, not on spending per day.
+- Traces in `runs/` hold questions and passages from papers. The Docker setup deletes them after 30 days; otherwise they
+  are kept until you set `RPA_TRACE_DAYS`.
+- API keys are shared secrets. The spending limit covers the whole server, not each key.
+- Run one copy of the server. The arXiv request limit and the daily spending limit are kept inside one process.
 
 ## Evaluation
 
@@ -99,8 +101,11 @@ The rule was fixed in advance: the agent is worth it for a question type if it w
 Ten questions a type is few, so the report shows intervals. The questions were written by Claude while building this;
 check the gold answers as you score.
 
+The order of the two systems is mixed from question to question, so neither always gets the colder start.
+
 To run the first step on GitHub, add the repository secret `ANTHROPIC_API_KEY`, start the **Evaluation** workflow, and
-download its `eval-run` artifact. The workflow removes the papers' text from the traces.
+download its `eval-run` artifact. It tries one question before paying for the rest, and removes the papers' text from
+the traces.
 
 ## Running it as a service
 
@@ -111,7 +116,8 @@ docker compose up -d
 ```
 
 This runs a Qdrant server and the app, which listens on this machine only. Put a TLS proxy in front before opening it
-to others.
+to others. The app stops taking questions once it has spent $20 in a day (`RPA_DAILY_BUDGET_USD`). It logs one JSON line
+per question with the status, time, tokens and cost, but never the question itself.
 
 ```bash
 curl http://127.0.0.1:8000/v1/ask -H "Authorization: Bearer $RPA_API_KEYS" -H "Content-Type: application/json" \

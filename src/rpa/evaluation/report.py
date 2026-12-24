@@ -12,7 +12,7 @@ from ..trace import TraceRecord
 from ..trace import load as load_trace
 from .questions import TYPES, Question, Type
 from .run import Arm, Route, Row, Run
-from .scoring import Scores
+from .scoring import Mark, Scores
 
 NAMES: dict[Arm, str] = {"rag": "Plain RAG", "agent": "Agent", "closed_book": "No papers"}
 
@@ -163,10 +163,17 @@ def write(run: Run, questions: list[Question], scores: Scores) -> str:
     ]
     if missing:
         lines += [
-            f"**Not finished: {len(missing)} of {len(want)} answers have no score yet, so nothing below is a result.**",
+            f"**Not finished: {len(missing)} of {len(want)} answers have no score yet, so nothing below about "
+            "quality is a result.** Tokens, seconds and cost need no scores.",
             "",
         ]
-    lines += _verdicts(done) + _quality(done) + _spending(done) + _routing(policies(done, routes))
+    unscored = Scores(answers={r.key: Mark(score=0) for r in rows if r.result})
+    lines += (
+        _verdicts(done)
+        + _quality(done)
+        + _spending(outcomes(questions, rows, unscored))
+        + _routing(policies(done, routes))
+    )
     lines += _tools(run, questions, rows, scores) + _each(questions, done, scores)
     return "\n".join(lines) + "\n"
 

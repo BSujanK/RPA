@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     # API server
     api_keys: str = ""  # comma-separated; required to listen beyond localhost
     max_concurrent_questions: int = Field(4, ge=1)
+    daily_budget_usd: float = Field(0, ge=0)  # the server takes no new questions once this is spent; 0 is no limit
+    trace_days: int = Field(0, ge=0)  # the server deletes older traces; 0 keeps them
 
     @property
     def api_key_set(self) -> frozenset[str]:

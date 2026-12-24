@@ -2,6 +2,7 @@ import itertools
 
 import pytest
 
+from rpa import prompts
 from rpa.llm import LLMError
 from rpa.trace import load
 
@@ -157,3 +158,21 @@ def test_model_failure_leaves_a_trace(ask, settings):
         ask(ScriptedLLM([FACT], LLMError("overloaded")))
     record = load(next(settings.runs_dir.glob("*.json")).stem, settings.runs_dir)
     assert "overloaded" in record.error and record.steps[1].kind == "tool" and record.evidence
+
+
+def test_a_crashing_tool_costs_one_call_not_the_answer(ask, box, monkeypatch):
+    def broken(*_):
+        raise RuntimeError("corrupt file")
+
+    monkeypatch.setattr(box.library, "get", broken)
+    monkeypatch.setattr(prompts, "agent", lambda *_: "system")
+    read = ("read_section", {"paper_id": "2310.08560", "section": "2"})
+    llm = ScriptedLLM([read], [search("MemGPT accuracy")], say())
+    r = ask(llm)
+    assert r.answer.status == "answered" and r.tool_calls == 2
+    assert "read_section failed (RuntimeError)" in str(llm.main()[1][1])
+
+
+def test_a_failed_repair_keeps_the_first_answer(ask):
+    r = ask(ScriptedLLM(say(quote="reaches 99.9% accuracy on everything"), LLMError("overloaded")), mode="rag")
+    assert r.answer.status == "unsupported" and "92.5%" in r.answer.text

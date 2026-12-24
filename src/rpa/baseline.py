@@ -4,7 +4,7 @@ from typing import Any
 
 from . import prompts
 from .answer import ANSWER_SCHEMA, Evidence, check
-from .llm import LLM, Reply
+from .llm import LLM, LLMError, LLMNotConfigured, Reply
 from .models import Answer
 from .tools import Toolbox, ToolSession
 from .trace import Trace
@@ -48,11 +48,16 @@ def settle(
         {"role": "assistant", "content": reply.content},
         {"role": "user", "content": prompts.repair(problems)},
     ]
-    with trace.step("repair", "fix citations", problems=problems) as s:
-        fixed = llm.call(
-            system=system, messages=follow_up, schema=ANSWER_SCHEMA, effort=effort, tools=tools, allow_tools=False
-        )
-        s.usage, s.output = fixed.usage, {"answer": fixed.text, "notes": fixed.notes}
+    try:
+        with trace.step("repair", "fix citations", problems=problems) as s:
+            fixed = llm.call(
+                system=system, messages=follow_up, schema=ANSWER_SCHEMA, effort=effort, tools=tools, allow_tools=False
+            )
+            s.usage, s.output = fixed.usage, {"answer": fixed.text, "notes": fixed.notes}
+    except LLMNotConfigured:
+        raise
+    except LLMError:
+        return first  # it is already marked down for its citations, which is better than no answer
     with trace.step("verify", "check citations again") as s:
         second, problems = check(fixed.text, evidence)
         s.output = _verdict(second, problems)

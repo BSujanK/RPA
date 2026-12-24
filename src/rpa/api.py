@@ -1,10 +1,16 @@
 """HTTP API and the web page. Answers can be streamed step by step as server-sent events."""
 
+import base64
+import hashlib
 import hmac
 import json
+import logging
 import queue
+import re
 import threading
-from collections.abc import Iterator
+import time
+import traceback
+from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
@@ -13,15 +19,25 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import __version__
+from . import __version__, ops
 from .config import Settings, get_settings
-from .index import IndexNotReady
+from .index import INDEX_DOWN, IndexNotReady
 from .llm import LLMError, LLMNotConfigured
 from .models import Result
 from .service import MAX_QUESTION, Assistant, Mode
 from .trace import Step, TraceRecord, load
 
 _PAGE = Path(__file__).parent / "static" / "index.html"
+# The page's one script is allowed by its hash, so a script that slipped into an answer would not run.
+_SCRIPT = base64.b64encode(
+    hashlib.sha256(re.findall(r"<script>(.*?)</script>", _PAGE.read_text(), re.S)[0].encode()).digest()
+).decode()
+_PAGE_HEADERS = {
+    "Content-Security-Policy": f"default-src 'none'; script-src 'sha256-{_SCRIPT}'; style-src 'unsafe-inline'; "
+    "connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+}
+_INDEX_DOWN = "the search index is not reachable; try again shortly"
 
 
 class Question(BaseModel):
@@ -32,12 +48,19 @@ class Question(BaseModel):
 def create_app(settings: Settings | None = None, assistant: Assistant | None = None) -> FastAPI:
     settings = settings or get_settings()
     slots = threading.BoundedSemaphore(settings.max_concurrent_questions)
+    budget = ops.DailyBudget(settings.daily_budget_usd, settings.runs_dir)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         # Loading the models here, not on the first question, makes a bad setup fail at start-up.
         app.state.assistant = assistant or Assistant(settings)
+        stop = threading.Event()
+        if settings.trace_days:
+            threading.Thread(
+                target=ops.prune_daily, args=(settings.runs_dir, settings.trace_days, stop), daemon=True
+            ).start()
         yield
+        stop.set()
 
     app = FastAPI(title="Research Paper Assistant", version=__version__, lifespan=lifespan)
 
@@ -48,14 +71,54 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
             raise HTTPException(401, "missing or wrong API key", {"WWW-Authenticate": "Bearer"})
 
     def take_slot() -> None:
+        if wait := budget.wait():
+            raise HTTPException(
+                429, "today's spending limit is reached; it resets at midnight UTC", {"Retry-After": str(wait)}
+            )
         if not slots.acquire(blocking=False):
             raise HTTPException(429, "too many questions at once; try again shortly", {"Retry-After": "10"})
 
+    def answer(q: Question, request: Request, show: Callable[[Step], None] | None = None) -> Result:
+        """Asks, and logs how it went without logging what was asked."""
+        started = time.monotonic()
+        key = ops.key_name(request.headers.get("authorization", "").removeprefix("Bearer "))
+
+        def on_step(s: Step) -> None:
+            budget.add(s.usage.cost_usd)
+            if show:
+                show(s)
+
+        try:
+            r: Result = request.app.state.assistant.ask(q.question, q.mode, on_step)
+        except Exception as e:
+            seconds = round(time.monotonic() - started, 2)
+            expected = isinstance(e, (LLMError, IndexNotReady, ValueError))
+            detail = {} if expected else {"trace": traceback.format_exc()}
+            ops.event("failed", logging.ERROR, key=key, seconds=seconds, error=type(e).__name__, **detail)
+            raise
+        ops.event(
+            "answered", key=key, run_id=r.run_id, mode=r.mode, status=r.answer.status, seconds=r.seconds,
+            tool_calls=r.tool_calls, tokens=r.usage.total_tokens, cost_usd=round(r.usage.cost_usd, 4),
+        )  # fmt: skip
+        return r
+
     guarded = [Depends(authorise)]
+
+    @app.middleware("http")
+    async def headers(request: Request, call_next: Any) -> Any:
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
 
     @app.exception_handler(IndexNotReady)
     async def not_ready(_: Request, e: IndexNotReady) -> JSONResponse:
         return JSONResponse({"detail": str(e)}, 503)
+
+    async def index_down(_: Request, e: Exception) -> JSONResponse:
+        return JSONResponse({"detail": _INDEX_DOWN}, 503)
+
+    for kind in INDEX_DOWN:
+        app.add_exception_handler(kind, index_down)
 
     @app.exception_handler(LLMError)
     async def model_failed(_: Request, e: LLMError) -> JSONResponse:
@@ -69,7 +132,7 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
     def ask(q: Question, request: Request) -> Result:
         take_slot()
         try:
-            return request.app.state.assistant.ask(q.question, q.mode)
+            return answer(q, request)
         finally:
             slots.release()
 
@@ -81,13 +144,14 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
 
         def work() -> None:
             try:
-                result = request.app.state.assistant.ask(q.question, q.mode, lambda s: events.put(("step", _brief(s))))
+                result = answer(q, request, lambda s: events.put(("step", _brief(s))))
                 events.put(("result", result.model_dump()))
             except (LLMError, IndexNotReady, ValueError) as e:
                 events.put(("error", {"detail": str(e)}))
-            except Exception:
-                events.put(("error", {"detail": "something went wrong on the server; the trace has the details"}))
-                raise
+            except INDEX_DOWN:
+                events.put(("error", {"detail": _INDEX_DOWN}))
+            except Exception:  # already logged
+                events.put(("error", {"detail": "something went wrong on the server; its log has the details"}))
             finally:
                 slots.release()  # held by the work, not the connection: a reader who leaves frees nothing early
                 events.put(None)
@@ -132,7 +196,7 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
 
     @app.get("/", include_in_schema=False)
     def page() -> FileResponse:
-        return FileResponse(_PAGE)
+        return FileResponse(_PAGE, headers=_PAGE_HEADERS)
 
     return app
 

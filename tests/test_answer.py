@@ -163,4 +163,4 @@ def test_quote_from_a_damaged_table_row_cannot_carry_an_answer(quote, status, wa
     evidence.add(Chunk(chunk_id="a", paper_id="1", title="t", section="s", page=6, kind="table", text=MERGED), "index")
     answer, _ = check(reply(cites=[(1, "E1", quote)]), evidence)
     assert (answer.status, bool(answer.citations[0].warning)) == (status, warned)
-    assert 'warning="table rows ran together"' in render(list(evidence.passages.values()))
+    assert 'warning="some rows damaged"' in render(list(evidence.passages.values()))

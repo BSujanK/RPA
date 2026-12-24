@@ -1,5 +1,6 @@
-# Runs the 30 questions through both systems. Started by hand, because it makes paid API calls.
-# Needs the repository secret ANTHROPIC_API_KEY. Scoring is then done by a person: see README.
+# Runs the 30 questions through both systems. Started by hand, because the second job makes paid API calls.
+# `prepare` needs no key: it parses the papers and checks the questions and the search. `answer` needs the repository
+# secret ANTHROPIC_API_KEY; if it is missing, add it and choose "Re-run failed jobs". Scoring is done by a person.
 name: Evaluation
 on:
   workflow_dispatch:
@@ -13,27 +14,61 @@ on:
 permissions:
   contents: read
 concurrency: evaluation
+env:
+  HF_HOME: ${{ github.workspace }}/data/huggingface
+  DATA_KEY: data-${{ hashFiles('corpus/papers.yaml', 'evals/questions.yaml', 'uv.lock', 'src/rpa/parsing.py', 'src/rpa/structure.py', 'src/rpa/embed.py', 'src/rpa/index.py') }}
 jobs:
-  run:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --frozen --no-dev
+      - uses: actions/cache@v6.1.0
+        with:
+          path: data
+          key: ${{ env.DATA_KEY }}
+      - run: uv run --no-dev rpa ingest --workers 2
+      - name: Check that every gold quote is in its paper
+        run: uv run --no-dev rpa eval check
+      - name: Measure search
+        run: uv run --no-dev rpa eval retrieval | tee retrieval.txt
+      - run: printf '## Search\n```\n%s\n```\n' "$(cat retrieval.txt)" >> "$GITHUB_STEP_SUMMARY"
+  answer:
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       ONLY: ${{ inputs.only }}
       ARMS: ${{ inputs.arms }}
-      HF_HOME: ${{ github.workspace }}/data/huggingface
     steps:
-      - uses: actions/checkout@v7.0.1
       - name: Check that the API key is set
-        run: test -n "$ANTHROPIC_API_KEY" || { echo "::error::Add the repository secret ANTHROPIC_API_KEY."; exit 1; }
+        run: |
+          test -n "$ANTHROPIC_API_KEY" && exit 0
+          echo "::error::Add the repository secret ANTHROPIC_API_KEY, then choose Re-run failed jobs."
+          exit 1
+      - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2
       - run: uv sync --frozen --no-dev
-      - uses: actions/cache@v6.1.0
+      - uses: actions/cache/restore@v6.1.0
         with:
           path: data
-          key: data-${{ hashFiles('corpus/papers.yaml', 'uv.lock', 'src/rpa/parsing.py', 'src/rpa/structure.py', 'src/rpa/embed.py', 'src/rpa/config.py') }}
-      - run: uv run --no-dev rpa ingest
-      - run: uv run --no-dev rpa eval run eval_runs/ci --arms "$ARMS" --only "$ONLY" --yes
+          key: ${{ env.DATA_KEY }}
+          fail-on-cache-miss: true
+      - name: Try one question before paying for the rest
+        run: uv run --no-dev rpa eval run eval_runs/ci --arms "$ARMS" --only "${ONLY:-F01}" --yes
+      - name: Answer the rest
+        run: |
+          for attempt in 1 2 3; do
+            uv run --no-dev rpa eval run eval_runs/ci --arms "$ARMS" --only "$ONLY" --yes && exit 0
+            sleep 60
+          done
+          exit 1
+      - name: Show tokens, seconds and cost
+        if: always()
+        run: uv run --no-dev rpa eval report eval_runs/ci --out report.md && cat report.md >> "$GITHUB_STEP_SUMMARY"
       - name: Remove the papers' text from the traces
         if: always()
         run: |
@@ -47,3 +82,4 @@ jobs:
         with:
           name: eval-run
           path: eval_runs/ci
+          if-no-files-found: ignore

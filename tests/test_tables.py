@@ -1,6 +1,6 @@
 import pytest
 
-from rpa.tables import is_merged
+from rpa.tables import is_merged, split
 
 
 @pytest.mark.parametrize(
@@ -39,3 +39,11 @@ def test_merged(cell):
 )
 def test_not_merged(cell):
     assert not is_merged(cell)
+
+
+def test_rows_without_a_label_are_left_out_but_headers_and_empty_rows_stay():
+    text = "|  | F1 |\n| --- | --- |\n| Zep | 63.8% |\n|  | 60.2% |\n|  | gpt-4o |"
+    readable, damaged = split(text)
+    assert damaged and readable == "|  | F1 |\n| --- | --- |\n| Zep | 63.8% |\n|  | gpt-4o |"
+    whole = "|  | 2020 |\n| --- | --- |\n| Zep | 63.8% |"
+    assert split(whole) == (whole, False)

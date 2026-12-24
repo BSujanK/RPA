@@ -1,30 +1,15 @@
 import json
 
 import pytest
-from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from rpa.api import create_app
 from rpa.cli import app as cli
 from rpa.config import get_settings
 from rpa.llm import LLMError, LLMNotConfigured
-from rpa.service import Assistant
 
 from .conftest import ScriptedLLM, say, search
 
 ASK = {"question": "How accurate is MemGPT?", "mode": "rag"}
-
-
-@pytest.fixture
-def client(settings, box):
-    def make(llm=None, **changes):
-        for k, v in changes.items():
-            setattr(settings, k, v)
-        c = TestClient(create_app(settings, Assistant(settings, box=box, llm=llm or ScriptedLLM(say()))))
-        c.__enter__()
-        return c
-
-    return make
 
 
 def test_ask_then_fetch_its_trace(client):

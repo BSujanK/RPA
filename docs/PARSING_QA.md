@@ -25,7 +25,7 @@ LoCoMo's Table 3 gives a recall of 247.4. That looked like a parsing error, but 
 
 **Merged rows.** This is the dangerous fault. A quote such as `93.4% 94.8%` is in the parsed text word for word, so the
 quote check alone would accept it while the number belongs to another row. `src/rpa/tables.py` detects cells that hold
-several numbers. The model is warned about such a table, and an answer that quotes a damaged row is marked `partial`
+several numbers. It also detects rows whose first cell is blank because one label was printed for several rows. The model is warned about such a table, and an answer that quotes a damaged row is marked `partial`
 with a note to compare it with the PDF. The other rows of the same table can still be used.
 
 **Table mode.** Docling's "fast" mode was tried on 22 of the 35 papers used here. The rest were not run, because the
@@ -44,8 +44,7 @@ its parsed paper.
 
 ## Known limits
 
-- Wrong or blank row labels, as in A-Mem's Table 1, are not detected. The model is told not to guess a missing label,
-  but a label that is present and wrong will pass. **Check numbers from tables against the PDF**; each citation links to
+- A wrong row label, as in parts of A-Mem's Table 1, is not detected. A blank one is. **Check numbers from tables against the PDF**; each citation links to
   its page.
 - Words split over two lines can lose their hyphen ("fixedmemory").
 - Formulas come out as plain characters and are not reliable.

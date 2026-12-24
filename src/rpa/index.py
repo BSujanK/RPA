@@ -6,12 +6,16 @@ import warnings
 from typing import Literal
 
 from qdrant_client import QdrantClient, models
+from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
 from .embed import Embedder, bm25_document, bm25_query
 from .models import Chunk, ParsedPaper
 from .structure import STRUCTURE_VERSION
 
 Mode = Literal["dense", "bm25", "hybrid"]
+
+
+INDEX_DOWN = (ResponseHandlingException, UnexpectedResponse)  # what a missing or failing Qdrant server raises
 
 
 class IndexNotReady(RuntimeError):

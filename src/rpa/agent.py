@@ -92,7 +92,10 @@ def _use(run: Run, call: ToolCall) -> ToolOutput:
     if stop := run.must_finish():
         return ToolOutput(f"Not run: {stop}.", is_error=True)
     with run.trace.step("tool", call.name, **call.input) as s:
-        out = run.session.run(call.name, call.input)
+        try:
+            out = run.session.run(call.name, call.input)
+        except Exception as e:  # one broken tool or paper must not cost the reader the whole answer
+            out = ToolOutput(f"{call.name} failed ({type(e).__name__}). Try another way to find this.", is_error=True)
         s.output = out.summary()
         s.error = out.text[:300] if out.is_error else ""
     run.trace.record.evidence = list(run.session.evidence.passages.values())

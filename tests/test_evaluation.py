@@ -92,12 +92,20 @@ def assistant(settings, box):
 def test_run_saves_each_answer_retries_failures_and_does_not_repeat_work(assistant, tmp_path):
     store, qs, seen = Run(tmp_path / "e"), [q for q in q_.load(QUESTIONS) if q.id == "F01"], []
     store.start(Settings(_env_file=None), QUESTIONS)
-    run(assistant(ScriptedLLM(say(), LLMError("down"))), qs, store, ["rag", "agent"], seen.append)
-    assert [(r.arm, bool(r.result)) for r in seen] == [("rag", True), ("agent", False)]
+    run(assistant(ScriptedLLM(LLMError("down"), say())), qs, store, ["rag", "agent"], seen.append)
+    assert [(r.arm, bool(r.result)) for r in seen] == [("agent", False), ("rag", True)]
     llm = ScriptedLLM([search("MemGPT accuracy")], NOTHING)
     run(assistant(llm), qs, store, ["rag", "agent"], seen.append)
     assert len(seen) == 3 and all(r.result for r in store.rows())
     assert store.routes()["F01"].route == "complex"
+
+
+def test_neither_system_always_goes_first_and_one_crash_does_not_end_the_run(assistant, tmp_path):
+    store, qs, seen = Run(tmp_path / "e"), q_.load(QUESTIONS), []
+    store.start(Settings(_env_file=None), QUESTIONS)
+    run(assistant(ScriptedLLM(*[RuntimeError("bug")] * 60)), qs, store, ["rag", "agent"], seen.append)
+    assert len(seen) == 60 and all("RuntimeError" in r.error for r in seen)
+    assert 8 < [r.arm for r in seen][::2].count("rag") < 22
 
 
 def test_run_refuses_to_mix_two_setups(tmp_path):
@@ -183,7 +191,7 @@ def test_score_traces_and_report_from_the_command_line(assistant, tmp_path, monk
     store, qs = Run(folder), [q for q in q_.load(QUESTIONS) if q.id == "F01"]
     settings = Settings(_env_file=None)
     store.start(settings, QUESTIONS)
-    a = assistant(ScriptedLLM(say(), [search("MemGPT accuracy")], say()))
+    a = assistant(ScriptedLLM([search("MemGPT accuracy")], say(), say()))
     a.settings.runs_dir = folder / "traces"
     run(a, qs, store, ["rag", "agent"], lambda r: None)
 
