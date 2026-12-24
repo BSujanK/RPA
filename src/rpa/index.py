@@ -1,6 +1,7 @@
 """The searchable index, in Qdrant."""
 
 import hashlib
+import warnings
 from typing import Literal
 
 from qdrant_client import QdrantClient, models
@@ -32,7 +33,9 @@ class PaperIndex:
             vectors_config={"dense": models.VectorParams(size=self.embedder.dim, distance=models.Distance.COSINE)},
             sparse_vectors_config={"bm25": models.SparseVectorParams(modifier=models.Modifier.IDF)},
         )
-        self.client.create_payload_index(self.collection, "paper_id", models.PayloadSchemaType.KEYWORD)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # the embedded store has no payload indexes and says so every time
+            self.client.create_payload_index(self.collection, "paper_id", models.PayloadSchemaType.KEYWORD)
 
     def add(self, paper: ParsedPaper) -> int:
         """Adds a paper, replacing whatever was stored for it."""

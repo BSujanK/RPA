@@ -131,3 +131,18 @@ def test_quote_under_the_wrong_passage_is_corrected_only_within_one_paper(eviden
     assert a.status == status
     if status == "answered":
         assert (a.citations[0].evidence_id, a.citations[0].page) == ("E1", 5)
+
+
+@pytest.mark.parametrize(
+    "quote, found",
+    [
+        ("| + MemGPT | 92.5%", True),
+        ("temporal reasoning (by 73%)", True),
+        ("temporal reasoning (by 73)", False),
+        ("| + MemGPT | 92.5 | 0.814 |", False),
+        ("| + MemGPT | 92.5% | 0.814 |", True),
+    ],
+)
+def test_percent_sign_survives_beside_another_number(quote, found):
+    source = "| + MemGPT | 92.5% | 0.814 |\n\nespecially in temporal reasoning, (by 73%);\n\n(2) long-context"
+    assert quote_in(quote, source) is found

@@ -53,6 +53,13 @@ class Library:
         self._memory[meta.paper_id] = paper
         return paper
 
+    def forget(self, paper_id: str) -> None:
+        """Removes everything kept for a paper, so the next use downloads and parses it again."""
+        name = f"{_file(paper_id)}.json"
+        self._memory.pop(paper_id, None)
+        for path in [self.pdf_path(paper_id), self.docling_path(paper_id), *self.root.glob(f"parsed/*/{name}")]:
+            path.unlink(missing_ok=True)
+
     def _document(self, paper_id: str):
         from docling_core.types.doc import DoclingDocument
 

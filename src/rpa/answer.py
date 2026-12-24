@@ -145,7 +145,7 @@ def _normalise(text: str) -> str:
     text = unicodedata.normalize("NFKC", text).lower()
     text = re.sub("[\u2010-\u2015\u2212]", "-", text)
     text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)  # 1,000 = 1000
-    keep = {".": r"(?<=\d)\.(?=\d)", "-": r"(?<=\d)-(?=\d)|(?<!\w)-(?=\d)", " ": r"(?<=[\d%])[^\w<>=+\0\1]+(?=\d)"}
+    keep = {".": r"(?<=\d)\.(?=\d)", "-": r"(?<=\d)-(?=\d)|(?<!\w)-(?=\d)", " ": r"(?<=[\d%])[^\w%<>=+\0\1]+(?=\d)"}
     marks = dict(zip(keep, "\0\1\2", strict=True))  # characters that carry meaning beside a digit
     for char, where in keep.items():
         text = re.sub(where, marks[char], text)
