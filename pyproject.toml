@@ -41,12 +41,12 @@ addopts = "-q"
 markers = ["corpus: needs the ingested corpus in data/ (skipped when absent)"]
 
 [tool.ruff]
-line-length = 110
+line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
-ignore = ["S101", "B008", "RUF001", "RUF002", "RUF003"]
+ignore = ["S101", "B008", "RUF001", "RUF002", "RUF003", "SIM905"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
@@ -56,6 +56,7 @@ python_version = "3.12"
 files = ["src"]
 check_untyped_defs = true
 warn_unused_ignores = true
+plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
 module = ["docling.*", "docling_core.*", "fastembed.*", "pypdfium2.*"]

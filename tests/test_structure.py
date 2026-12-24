@@ -8,15 +8,34 @@ def paths(p):
 
 
 def test_numbering_gives_the_hierarchy():
-    p = paper(("h", "Abstract"), ("h", "1. Introduction"), ("h", "2 Method"), ("h", "2.1. Setup"),
-              ("h", "2.1.1 Data"), ("h", "3 Results"))
-    assert paths(p) == ["Abstract", "1 Introduction", "2 Method", "2 Method > 2.1 Setup",
-                        "2 Method > 2.1 Setup > 2.1.1 Data", "3 Results"]
+    p = paper(
+        ("h", "Abstract"),
+        ("h", "1. Introduction"),
+        ("h", "2 Method"),
+        ("h", "2.1. Setup"),
+        ("h", "2.1.1 Data"),
+        ("h", "3 Results"),
+    )
+    assert paths(p) == [
+        "Abstract",
+        "1 Introduction",
+        "2 Method",
+        "2 Method > 2.1 Setup",
+        "2 Method > 2.1 Setup > 2.1.1 Data",
+        "3 Results",
+    ]
 
 
 def test_stray_heading_stays_inside_its_section():
-    p = paper(("h", "1 Intro"), ("h", "2 Method"), ("h", "2.2 Queue Manager"), ("p", "before"),
-              ("h", "LLM Finite Context Window (e.g. 8k tokens)"), ("p", "after"), ("h", "2.3 Executor"))
+    p = paper(
+        ("h", "1 Intro"),
+        ("h", "2 Method"),
+        ("h", "2.2 Queue Manager"),
+        ("p", "before"),
+        ("h", "LLM Finite Context Window (e.g. 8k tokens)"),
+        ("p", "after"),
+        ("h", "2.3 Executor"),
+    )
     assert paths(p)[3] == "2 Method > 2.2 Queue Manager > LLM Finite Context Window (e.g. 8k tokens)"
     assert paths(p)[4] == "2 Method > 2.3 Executor"
 
@@ -27,8 +46,16 @@ def test_list_item_taken_for_a_heading_does_not_restart_the_numbering():
 
 
 def test_appendix_letters_nest_and_titles_are_not_appendices():
-    p = paper(("h", "1 Intro"), ("h", "2 B"), ("h", "A Survey of Things"), ("h", "3 C"), ("h", "References"),
-              ("h", "A Details"), ("h", "A.1 Prompts"), ("h", "B More"))
+    p = paper(
+        ("h", "1 Intro"),
+        ("h", "2 B"),
+        ("h", "A Survey of Things"),
+        ("h", "3 C"),
+        ("h", "References"),
+        ("h", "A Details"),
+        ("h", "A.1 Prompts"),
+        ("h", "B More"),
+    )
     assert paths(p)[2] == "2 B > A Survey of Things"
     assert paths(p)[-3:] == ["A Details", "A Details > A.1 Prompts", "B More"]
 
@@ -39,8 +66,14 @@ def test_unnumbered_appendix_is_not_filed_under_references():
 
 
 def test_stray_heading_in_a_numbered_appendix_stays_there():
-    p = paper(("h", "1 A"), ("h", "2 B"), ("h", "References"), ("h", "3 Appendix"), ("h", "3.1 Prompts"),
-              ("h", "Baselines used this prompt:"))
+    p = paper(
+        ("h", "1 A"),
+        ("h", "2 B"),
+        ("h", "References"),
+        ("h", "3 Appendix"),
+        ("h", "3.1 Prompts"),
+        ("h", "Baselines used this prompt:"),
+    )
     assert paths(p)[-1] == "3 Appendix > 3.1 Prompts > Baselines used this prompt:"
 
 
@@ -55,9 +88,12 @@ def test_title_is_not_a_section():
 
 
 def test_table_is_one_chunk_with_caption_and_not_repeated():
-    p = paper(("h", "Results"), ("p", "Intro text."),
-              ("t", "Table 2. Accuracy", [["Model", "Acc"], ["GPT-4", "32.1%"], ["+ MemGPT", "92.5%"]], 6),
-              ("p", "After.", 6))
+    p = paper(
+        ("h", "Results"),
+        ("p", "Intro text."),
+        ("t", "Table 2. Accuracy", [["Model", "Acc"], ["GPT-4", "32.1%"], ["+ MemGPT", "92.5%"]], 6),
+        ("p", "After.", 6),
+    )
     tables = [c for c in p.chunks if c.kind == "table"]
     assert len(tables) == 1 and tables[0].page == 6
     assert tables[0].text.startswith("Table 2. Accuracy\n| Model | Acc |") and "| + MemGPT | 92.5% |" in tables[0].text
@@ -81,7 +117,11 @@ def test_no_text_is_lost_and_chunks_stay_small():
 
 def test_chunks_never_cross_a_page_and_carry_their_origin():
     p = paper(("h", "1 A"), ("p", "one", 1), ("p", "two", 2), ("h", "2 B", 2), ("p", "three", 2))
-    assert [(c.text, c.page, c.section) for c in p.chunks] == [("one", 1, "1 A"), ("two", 2, "1 A"), ("three", 2, "2 B")]
+    assert [(c.text, c.page, c.section) for c in p.chunks] == [
+        ("one", 1, "1 A"),
+        ("two", 2, "1 A"),
+        ("three", 2, "2 B"),
+    ]
     assert len({c.chunk_id for c in p.chunks}) == 3 and {c.paper_id for c in p.chunks} == {"2310.08560"}
 
 

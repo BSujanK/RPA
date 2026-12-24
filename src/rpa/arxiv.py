@@ -53,8 +53,9 @@ def normalise_id(text: str) -> str:
 class Throttle:
     """Allows one caller through at a time, at least `interval` seconds apart."""
 
-    def __init__(self, interval: float, clock: Callable[[], float] = time.monotonic,
-                 sleep: Callable[[float], None] = time.sleep):
+    def __init__(
+        self, interval: float, clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep
+    ):
         self.interval, self._clock, self._sleep = interval, clock, sleep
         self._lock = threading.Lock()
         self._last = float("-inf")
@@ -74,9 +75,18 @@ _shared_throttle = Throttle(3.0)
 
 
 class ArxivClient:
-    def __init__(self, cache_dir: Path, *, min_interval: float = 3.0, cache_hours: float = 24,
-                 max_pdf_mb: int = 40, attempts: int = 3, http: httpx.Client | None = None,
-                 throttle: Throttle | None = None, sleep: Callable[[float], None] = time.sleep):
+    def __init__(
+        self,
+        cache_dir: Path,
+        *,
+        min_interval: float = 3.0,
+        cache_hours: float = 24,
+        max_pdf_mb: int = 40,
+        attempts: int = 3,
+        http: httpx.Client | None = None,
+        throttle: Throttle | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ):
         self.cache_dir = cache_dir
         self.cache_s = cache_hours * 3600
         self.max_pdf_bytes = max_pdf_mb * 1024 * 1024
@@ -176,13 +186,15 @@ def parse_feed(xml: bytes) -> list[PaperMeta]:
         ids = find_ids(entry.findtext("a:id", "", _ATOM))
         if not ids:  # the API reports errors as an entry without a paper ID
             continue
-        papers.append(PaperMeta(
-            paper_id=ids[0],
-            title=_clean(entry.findtext("a:title", "", _ATOM)),
-            abstract=_clean(entry.findtext("a:summary", "", _ATOM)),
-            authors=[_clean(a.findtext("a:name", "", _ATOM)) for a in entry.findall("a:author", _ATOM)],
-            published=entry.findtext("a:published", "", _ATOM)[:10],
-        ))
+        papers.append(
+            PaperMeta(
+                paper_id=ids[0],
+                title=_clean(entry.findtext("a:title", "", _ATOM)),
+                abstract=_clean(entry.findtext("a:summary", "", _ATOM)),
+                authors=[_clean(a.findtext("a:name", "", _ATOM)) for a in entry.findall("a:author", _ATOM)],
+                published=entry.findtext("a:published", "", _ATOM)[:10],
+            )
+        )
     return papers
 
 

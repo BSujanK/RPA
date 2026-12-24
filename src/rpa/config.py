@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     answer_effort: Effort = "medium"
     helper_effort: Effort = "low"  # grading and routing
     max_output_tokens: int = 16_000
-    llm_timeout_s: float = 120
+    llm_timeout_s: float = 300
     embed_model: str = "BAAI/bge-small-en-v1.5"
     docling_artifacts: Path | None = None  # None lets Docling download its models on first use
 

@@ -25,13 +25,23 @@ class Clock:
 
 def client(tmp_path, handler, clock=None):
     clock = clock or Clock()
-    return ArxivClient(tmp_path, http=httpx.Client(transport=httpx.MockTransport(handler)),
-                       throttle=Throttle(3.0, clock, clock.sleep), sleep=clock.sleep)
+    return ArxivClient(
+        tmp_path,
+        http=httpx.Client(transport=httpx.MockTransport(handler)),
+        throttle=Throttle(3.0, clock, clock.sleep),
+        sleep=clock.sleep,
+    )
 
 
-@pytest.mark.parametrize("text", [
-    "2310.08560", "arXiv:2310.08560v2", "https://arxiv.org/abs/2310.08560", "https://arxiv.org/pdf/2310.08560v2.pdf",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2310.08560",
+        "arXiv:2310.08560v2",
+        "https://arxiv.org/abs/2310.08560",
+        "https://arxiv.org/pdf/2310.08560v2.pdf",
+    ],
+)
 def test_id_forms_normalise(text):
     assert normalise_id(text) == "2310.08560"
 
@@ -90,8 +100,10 @@ def test_search_widens_when_nothing_matches_every_word(tmp_path):
         return httpx.Response(200, content=EMPTY if " AND " in q else FEED)
 
     assert client(tmp_path, handler).search("reinforcement learning for memory")
-    assert queries == ["all:reinforcement AND all:learning AND all:memory",
-                       "all:reinforcement OR all:learning OR all:memory"]
+    assert queries == [
+        "all:reinforcement AND all:learning AND all:memory",
+        "all:reinforcement OR all:learning OR all:memory",
+    ]
 
 
 def test_pdf_comes_from_the_bucket_latest_version_first(tmp_path):

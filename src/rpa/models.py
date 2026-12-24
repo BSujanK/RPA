@@ -36,12 +36,15 @@ class Chunk(BaseModel):
     searchable: bool = True
 
 
+Source = Literal["index", "section", "arxiv"]
+
+
 class Passage(BaseModel):
     """A chunk the model has been shown in this run, under a short ID it can cite."""
 
     evidence_id: str
     chunk: Chunk
-    source: Literal["index", "section", "arxiv"]
+    source: Source
 
 
 class Section(BaseModel):

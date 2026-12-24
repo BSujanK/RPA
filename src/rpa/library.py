@@ -14,8 +14,10 @@ from .structure import FRONT_MATTER, STRUCTURE_VERSION, build
 
 def load_manifest(path: Path) -> list[PaperMeta]:
     entries = yaml.safe_load(path.read_text())["papers"]
-    return [PaperMeta(paper_id=e["id"], title=e["title"], short=e.get("short", ""), published=str(e.get("year", "")))
-            for e in entries]
+    return [
+        PaperMeta(paper_id=e["id"], title=e["title"], short=e.get("short", ""), published=str(e.get("year", "")))
+        for e in entries
+    ]
 
 
 class Library:
@@ -51,7 +53,7 @@ class Library:
         self._memory[meta.paper_id] = paper
         return paper
 
-    def _document(self, paper_id: str):  # type: ignore[no-untyped-def]
+    def _document(self, paper_id: str):
         from docling_core.types.doc import DoclingDocument
 
         path = self.docling_path(paper_id)
@@ -85,8 +87,7 @@ _SYNONYMS = [
 
 
 def outline(paper: ParsedPaper, max_depth: int = 2) -> list[str]:
-    return [f"{s.number} {s.name}".strip() for s in paper.sections
-            if s.depth <= max_depth and s.name != FRONT_MATTER]
+    return [f"{s.number} {s.name}".strip() for s in paper.sections if s.depth <= max_depth and s.name != FRONT_MATTER]
 
 
 def find_section(paper: ParsedPaper, wanted: str) -> Section | None:
@@ -96,8 +97,11 @@ def find_section(paper: ParsedPaper, wanted: str) -> Section | None:
         return None
     if exact := next((s for s in paper.sections if _norm(s.path) == _norm(wanted)), None):
         return exact
-    number = re.match(r"^(?:section|appendix|§)?\s*([0-9]+(?:\.[0-9]+)*|[A-Za-z](?:\.[0-9]+)*)\.?(?=\s|$)",
-                      wanted.split(" > ")[-1].strip(), re.I)
+    number = re.match(
+        r"^(?:section|appendix|§)?\s*([0-9]+(?:\.[0-9]+)*|[A-Za-z](?:\.[0-9]+)*)\.?(?=\s|$)",
+        wanted.split(" > ")[-1].strip(),
+        re.I,
+    )
     if number and (hit := next((s for s in paper.sections if s.number and s.number == number[1].upper()), None)):
         return hit
     scored = [(_score(want, _norm(s.name)), -s.depth, -i, s) for i, s in enumerate(paper.sections)]

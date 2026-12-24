@@ -1,6 +1,14 @@
 """Builders and fakes shared by the tests."""
 
-from docling_core.types.doc import BoundingBox, DocItemLabel, DoclingDocument, ProvenanceItem, Size, TableCell, TableData
+from docling_core.types.doc import (
+    BoundingBox,
+    DocItemLabel,
+    DoclingDocument,
+    ProvenanceItem,
+    Size,
+    TableCell,
+    TableData,
+)
 
 from rpa.models import PaperMeta
 from rpa.structure import build
@@ -22,12 +30,24 @@ def document(*items, pages=9):
             d.add_text(DocItemLabel.TEXT, text, prov=prov(rest[0] if rest else 1))
         else:
             rows, page = rest[0], rest[1] if len(rest) > 1 else 1
-            cells = [TableCell(text=v, start_row_offset_idx=r, end_row_offset_idx=r + 1, start_col_offset_idx=c,
-                               end_col_offset_idx=c + 1, column_header=r == 0)
-                     for r, row in enumerate(rows) for c, v in enumerate(row)]
+            cells = [
+                TableCell(
+                    text=v,
+                    start_row_offset_idx=r,
+                    end_row_offset_idx=r + 1,
+                    start_col_offset_idx=c,
+                    end_col_offset_idx=c + 1,
+                    column_header=r == 0,
+                )
+                for r, row in enumerate(rows)
+                for c, v in enumerate(row)
+            ]
             caption = d.add_text(DocItemLabel.CAPTION, text, prov=prov(page))
-            d.add_table(TableData(num_rows=len(rows), num_cols=len(rows[0]), table_cells=cells), caption=caption,
-                        prov=prov(page))
+            d.add_table(
+                TableData(num_rows=len(rows), num_cols=len(rows[0]), table_cells=cells),
+                caption=caption,
+                prov=prov(page),
+            )
     return d
 
 

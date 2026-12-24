@@ -7,10 +7,19 @@ from rpa.library import find_section, outline, section_chunks
 
 from .helpers import paper
 
-MEMGPT = paper(("h", "Abstract"), ("p", "Virtual context management."), ("h", "1 Intro"), ("h", "2 Experiments"),
-               ("p", "MemGPT with GPT-4 reaches 92.5% accuracy on deep memory retrieval."),
-               ("h", "2.1 Setup"), ("p", "Setup text."), ("h", "3 Conclusion"), ("p", "Done."),
-               ("h", "References"), ("p", "Zanzibar et al. 2020"))
+MEMGPT = paper(
+    ("h", "Abstract"),
+    ("p", "Virtual context management."),
+    ("h", "1 Intro"),
+    ("h", "2 Experiments"),
+    ("p", "MemGPT with GPT-4 reaches 92.5% accuracy on deep memory retrieval."),
+    ("h", "2.1 Setup"),
+    ("p", "Setup text."),
+    ("h", "3 Conclusion"),
+    ("p", "Done."),
+    ("h", "References"),
+    ("p", "Zanzibar et al. 2020"),
+)
 ZEP = paper(("h", "Abstract"), ("p", "A temporal knowledge graph."), paper_id="2501.13956", title="Zep", short="Zep")
 
 
@@ -61,11 +70,21 @@ def test_tokens_match_names_and_plurals():
     assert tokens("memories") == tokens("memory")
 
 
-@pytest.mark.parametrize("wanted, found", [
-    ("2.1", "Setup"), ("Section 2.1", "Setup"), ("setup", "Setup"), ("2 Experiments > 2.1 Setup", "Setup"),
-    ("experiments", "Experiments"), ("evaluation", "Experiments"), ("Results", "Experiments"),
-    ("conclusions", "Conclusion"), ("expermients", "Experiments"), ("abstract", "Abstract"),
-])
+@pytest.mark.parametrize(
+    "wanted, found",
+    [
+        ("2.1", "Setup"),
+        ("Section 2.1", "Setup"),
+        ("setup", "Setup"),
+        ("2 Experiments > 2.1 Setup", "Setup"),
+        ("experiments", "Experiments"),
+        ("evaluation", "Experiments"),
+        ("Results", "Experiments"),
+        ("conclusions", "Conclusion"),
+        ("expermients", "Experiments"),
+        ("abstract", "Abstract"),
+    ],
+)
 def test_sections_are_found_by_the_names_people_use(wanted, found):
     assert find_section(MEMGPT, wanted).name == found
 

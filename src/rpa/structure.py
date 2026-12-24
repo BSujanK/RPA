@@ -30,7 +30,9 @@ _TOP_LEVEL = re.compile(
     r"^(abstract|introduction|related work|conclusions?|discussion|limitations?|references|bibliography|"
     r"acknowledge?ments?|appendix|appendices|supplementary materials?|ethics statement|impact statement|"
     r"broader impacts?|reproducibility statement|author contributions?|contents|table of contents|"
-    r"neurips paper checklist)\b[\s:.]*", re.I)
+    r"neurips paper checklist)\b[\s:.]*",
+    re.I,
+)
 _REFERENCES = re.compile(r"^(references|bibliography)\b", re.I)
 _UNSEARCHABLE = re.compile(r"^(references|bibliography|contents|table of contents|neurips paper checklist)\b", re.I)
 _ROMAN_VALUES = {r: i for i, r in enumerate("I II III IV V VI VII VIII IX X XI XII XIII XIV XV".split(), 1)}
@@ -126,9 +128,19 @@ def build(document: "DoclingDocument", meta: PaperMeta) -> ParsedPaper:
             order = len(chunks)
             chunk_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{meta.paper_id}/{STRUCTURE_VERSION}/{order}"))
             section.chunk_ids.append(chunk_id)
-            chunks.append(Chunk(chunk_id=chunk_id, paper_id=meta.paper_id, title=meta.title, section=section.path,
-                                page=page, kind="table" if kind == "table" else "text", text=text, order=order,
-                                searchable=searchable))
+            chunks.append(
+                Chunk(
+                    chunk_id=chunk_id,
+                    paper_id=meta.paper_id,
+                    title=meta.title,
+                    section=section.path,
+                    page=page,
+                    kind="table" if kind == "table" else "text",
+                    text=text,
+                    order=order,
+                    searchable=searchable,
+                )
+            )
     return ParsedPaper(meta=meta, pages=len(document.pages), sections=sections, chunks=chunks)
 
 
@@ -137,7 +149,8 @@ def _blocks(document: "DoclingDocument") -> Iterator[_Block]:
 
     table_captions = {c.cref for t in document.tables for c in t.captions}
     for item, _ in document.iterate_items():
-        page = item.prov[0].page_no if getattr(item, "prov", None) else 1
+        prov = getattr(item, "prov", None)
+        page = prov[0].page_no if prov else 1
         if isinstance(item, TableItem):
             caption = item.caption_text(document).strip()
             body = _markdown_table(item, document)
@@ -156,8 +169,10 @@ def _markdown_table(item: "object", document: "DoclingDocument") -> str:
     frame = item.export_to_dataframe(doc=document)  # type: ignore[attr-defined]
     if frame.empty:
         return ""
+
     def cell(value: object) -> str:
         return " ".join(str(value).split()).replace("|", "\\|")
+
     header = [cell(c) for c in frame.columns]
     rows = [[cell(v) for v in row] for row in frame.itertuples(index=False)]
     lines = [header, ["---"] * len(header), *rows]
@@ -169,8 +184,7 @@ def _pack(body: list[_Block]) -> Iterator[tuple[str, int, str]]:
     held: list[str] = []
     page = 0
     for block in body:
-        if held and (block.kind == "table" or block.page != page
-                     or sum(map(len, held)) + len(block.text) > MAX_CHARS):
+        if held and (block.kind == "table" or block.page != page or sum(map(len, held)) + len(block.text) > MAX_CHARS):
             yield "\n\n".join(held), page, "text"
             held = []
         if block.kind == "table":
@@ -213,7 +227,7 @@ def _split_table(text: str) -> list[str]:
         return [text]
     lines = text.split("\n")
     rule = next((i for i, line in enumerate(lines) if line.startswith("| --- ")), 0)
-    head, rows = lines[: rule + 1], lines[rule + 1:]
+    head, rows = lines[: rule + 1], lines[rule + 1 :]
     parts, current = [], list(head)
     for row in rows:
         if len(current) > len(head) and sum(map(len, current)) + len(row) > MAX_TABLE_CHARS:

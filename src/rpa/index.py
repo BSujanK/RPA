@@ -43,9 +43,13 @@ class PaperIndex:
         points = []
         for chunk, text, dense in zip(chunks, texts, self.embedder.documents(texts), strict=True):
             indices, values = bm25_document(text)
-            points.append(models.PointStruct(
-                id=chunk.chunk_id, payload=chunk.model_dump(),
-                vector={"dense": dense, "bm25": models.SparseVector(indices=indices, values=values)}))
+            points.append(
+                models.PointStruct(
+                    id=chunk.chunk_id,
+                    payload=chunk.model_dump(),
+                    vector={"dense": dense, "bm25": models.SparseVector(indices=indices, values=values)},
+                )
+            )
         self.remove(paper.meta.paper_id)
         if points:
             self.client.upsert(self.collection, points, wait=True)
@@ -61,14 +65,20 @@ class PaperIndex:
         if mode == "bm25":
             hits = self.client.query_points(self.collection, query=sparse, using="bm25", limit=limit)
         elif mode == "dense":
-            hits = self.client.query_points(self.collection, query=self.embedder.query(query), using="dense",
-                                            limit=limit)
+            hits = self.client.query_points(
+                self.collection, query=self.embedder.query(query), using="dense", limit=limit
+            )
         else:
             depth = max(4 * limit, 30)
             hits = self.client.query_points(
-                self.collection, limit=limit, query=models.FusionQuery(fusion=models.Fusion.RRF),
-                prefetch=[models.Prefetch(query=self.embedder.query(query), using="dense", limit=depth),
-                          models.Prefetch(query=sparse, using="bm25", limit=depth)])
+                self.collection,
+                limit=limit,
+                query=models.FusionQuery(fusion=models.Fusion.RRF),
+                prefetch=[
+                    models.Prefetch(query=self.embedder.query(query), using="dense", limit=depth),
+                    models.Prefetch(query=sparse, using="bm25", limit=depth),
+                ],
+            )
         return [Chunk.model_validate(p.payload) for p in hits.points]
 
     def count(self, paper_id: str | None = None) -> int:
@@ -80,8 +90,11 @@ class PaperIndex:
         if self.client.collection_exists(self.collection):
             return
         others = [c.name for c in self.client.get_collections().collections if c.name.startswith("rpa_")]
-        why = ("the index was built with a different embedding model or chunker" if others
-               else "nothing has been indexed yet")
+        why = (
+            "the index was built with a different embedding model or chunker"
+            if others
+            else "nothing has been indexed yet"
+        )
         raise IndexNotReady(f"{why}; run `rpa ingest`")
 
 
@@ -98,5 +111,6 @@ def connect(url: str, api_key: str, local_path: str) -> QdrantClient:
         if "already accessed" in str(e):
             raise IndexNotReady(
                 "another process has the embedded index open. Stop it, or run a Qdrant server and set "
-                "RPA_QDRANT_URL to share the index") from e
+                "RPA_QDRANT_URL to share the index"
+            ) from e
         raise
