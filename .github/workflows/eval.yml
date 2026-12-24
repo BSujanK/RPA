@@ -1,0 +1,49 @@
+# Runs the 30 questions through both systems. Started by hand, because it makes paid API calls.
+# Needs the repository secret ANTHROPIC_API_KEY. Scoring is then done by a person: see README.
+name: Evaluation
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Question IDs, comma-separated. Empty runs all 30.
+        default: ""
+      arms:
+        description: Systems to run.
+        default: rag,agent,closed_book
+permissions:
+  contents: read
+concurrency: evaluation
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ONLY: ${{ inputs.only }}
+      ARMS: ${{ inputs.arms }}
+      HF_HOME: ${{ github.workspace }}/data/huggingface
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Check that the API key is set
+        run: test -n "$ANTHROPIC_API_KEY" || { echo "::error::Add the repository secret ANTHROPIC_API_KEY."; exit 1; }
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --frozen --no-dev
+      - uses: actions/cache@v6.1.0
+        with:
+          path: data
+          key: data-${{ hashFiles('corpus/papers.yaml', 'uv.lock', 'src/rpa/parsing.py', 'src/rpa/structure.py', 'src/rpa/embed.py', 'src/rpa/config.py') }}
+      - run: uv run --no-dev rpa ingest
+      - run: uv run --no-dev rpa eval run eval_runs/ci --arms "$ARMS" --only "$ONLY" --yes
+      - name: Remove the papers' text from the traces
+        if: always()
+        run: |
+          # The papers are under their authors' licences, and artifacts of a public repository can be downloaded.
+          shopt -s nullglob
+          for f in eval_runs/ci/traces/*.json; do
+            jq '.evidence[].chunk.text = ""' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: eval-run
+          path: eval_runs/ci

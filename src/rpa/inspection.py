@@ -11,7 +11,7 @@ import pypdfium2
 from .models import Chunk, ParsedPaper
 
 _CSS = """body{font:15px/1.5 system-ui;margin:0;color:#1c2430;background:#f4f5f7}
-h1{font-size:20px;margin:20px}.page{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:20px;padding:16px;
+h1{font-size:20px;margin:20px}.page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:20px;padding:16px;
 background:#fff;border:1px solid #d9dde3}.page img{width:100%}.chunk{border-left:3px solid #2f6f6b;margin:0 0 14px;
 padding:2px 12px;white-space:pre-wrap;overflow-x:auto}.table{border-color:#b4600a}.meta{font-size:12px;color:#5a6575}
 table{border-collapse:collapse;font-size:12px;white-space:normal}td,th{border:1px solid #d9dde3;padding:3px 6px}"""

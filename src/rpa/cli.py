@@ -136,6 +136,8 @@ def print_result(r: Result) -> None:
         mark = "[green]✓[/]" if c.verified else "[red]✗ not verified[/]"
         where = f"{c.section}, p. {c.page}" if c.page else c.section
         console.print(f"{mark} \\[{c.n}] {escape(c.title)} ({escape(where)}) {c.url}\n   “{escape(c.quote)}”")
+        if c.warning:
+            console.print(f"   [yellow]{escape(c.warning)}[/]")
     console.print(
         f"\n{_STATUS[r.answer.status]}. {r.mode}, {r.tool_calls} tool calls, {r.seconds:.1f} s, "
         f"{r.usage.total_tokens:,} tokens, ${r.usage.cost_usd:.4f}. Run {r.run_id}"

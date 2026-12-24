@@ -5,6 +5,7 @@ import re
 import unicodedata
 from typing import Any
 
+from . import tables
 from .models import Answer, Chunk, Citation, Passage, Source
 
 ANSWER_SCHEMA: dict[str, Any] = {
@@ -66,10 +67,11 @@ def render(passages: list[Passage]) -> str:
     for p in passages:
         c = p.chunk
         page = f' page="{c.page}"' if c.page else ""
+        warning = ' warning="table rows ran together"' if c.kind == "table" and tables.split(c.text)[1] else ""
         text = re.sub(r"<(/?)passage", r"<\1 passage", c.text, flags=re.I)
         out.append(
             f'<passage id="{p.evidence_id}" paper="{c.paper_id}" title="{_attr(c.title)}" '
-            f'section="{_attr(c.section)}"{page}>\n{text}\n</passage>'
+            f'section="{_attr(c.section)}"{page}{warning}>\n{text}\n</passage>'
         )
     return "\n".join(out)
 
@@ -112,6 +114,15 @@ def check(raw: str, evidence: Evidence) -> tuple[Answer, list[str]]:
         c.verified = quote_in(c.quote, chunk.text)
         if not c.verified:
             problems.append(f"[{c.n}] the quote is not in {c.evidence_id} word for word: {c.quote[:120]!r}")
+        elif chunk.kind == "table":
+            readable, damaged = tables.split(chunk.text)
+            if damaged and not quote_in(c.quote, readable):
+                c.warning = "The parser ran rows of this table together. Compare the numbers with the PDF."
+                problems.append(
+                    f"[{c.n}] quotes a table row in which several rows ran together, so its numbers may belong to "
+                    "other labels. Support the statement from another passage, or say that this table could not be "
+                    "read reliably and name its page"
+                )
 
     if status != "not_found":
         if not any(c.verified for c in cited):

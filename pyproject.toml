@@ -18,6 +18,8 @@ dependencies = [
     "pyyaml>=6",
     "qdrant-client>=1.21",
     "rich>=13",
+    "torch>=2.6",
+    "torchvision>=0.21",
     "typer>=0.15",
     "uvicorn>=0.34",
 ]
@@ -27,6 +29,16 @@ rpa = "rpa.cli:main"
 
 [dependency-groups]
 dev = ["mypy", "pytest", "ruff", "types-PyYAML", "types-defusedxml"]
+
+# Docling needs PyTorch, but RPA parses on the CPU. The default Linux build adds about 4 GB of GPU libraries.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu", marker = "sys_platform == 'linux'" }
+torchvision = { index = "pytorch-cpu", marker = "sys_platform == 'linux'" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [build-system]
 requires = ["hatchling"]

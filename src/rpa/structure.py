@@ -180,7 +180,10 @@ def _markdown_table(item: "object", document: "DoclingDocument") -> str:
 
 
 def _pack(body: list[_Block]) -> Iterator[tuple[str, int, str]]:
-    """Joins paragraphs up to MAX_CHARS. Never crosses a page, so a citation's page number is exact."""
+    """Joins paragraphs up to MAX_CHARS. A chunk never mixes paragraphs from two pages.
+
+    A paragraph that runs over a page break is cited to the page it starts on.
+    """
     held: list[str] = []
     page = 0
     for block in body:

@@ -23,7 +23,7 @@ h1 { font: 600 1.05rem/1.3 var(--ui); margin: 0 0 1.25rem; }
 button, select, input, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
 
-.ask textarea { display: block; width: 100%; min-height: 4.2rem; resize: vertical; padding: 0 0 .5rem;
+.ask textarea { display: block; width: 100%; min-height: 4.2rem; field-sizing: content; max-height: 40vh; resize: none; padding: 0 0 .5rem;
   border: 0; border-bottom: 2px solid var(--ink); background: none; font: 1.6rem/1.35 var(--text); }
 .ask textarea:focus-visible { outline: none; border-color: var(--pen); }
 .ask textarea::placeholder { color: var(--pencil); opacity: 1; }
@@ -59,7 +59,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .answer > :first-child { margin-top: 0; }
 .answer h3 { font: 600 1.05rem/1.4 var(--ui); margin: 1.6rem 0 .4rem; }
 .answer .scroll { overflow-x: auto; }
-.answer table { border-collapse: collapse; font: .95rem/1.45 var(--ui); }
+.answer table { border-collapse: collapse; overflow-wrap: normal; font: .95rem/1.45 var(--ui); }
 .answer th, .answer td { text-align: left; vertical-align: top; padding: .45rem .9rem .45rem 0; border-bottom: 1px solid var(--rule); }
 .answer code { font-size: .92em; background: var(--wash); padding: .05em .3em; }
 .ref { font: 600 .78em/1 var(--ui); color: var(--pen); text-decoration: none; padding: 0 .1em; vertical-align: .25em; }
@@ -184,6 +184,8 @@ function markdown(text, good) {
   }).join("");
 }
 
+const pdf = c => /^[\w.\/-]+$/.test(c.paper_id) ? `<a href="https://arxiv.org/pdf/${c.paper_id}#page=${+c.page}" target="_blank" rel="noopener">page ${+c.page}</a>` : `page ${+c.page}`;
+
 function showResult(r) {
   const a = r.answer, good = new Set(a.citations.filter(c => c.verified).map(c => c.n)), seen = new Set();
   $("status").className = `status ${a.status}`;
@@ -194,12 +196,12 @@ function showResult(r) {
     const id = seen.has(c.n) ? "" : ` id="q${c.n}"`; seen.add(c.n);
     const link = /^https:\/\/arxiv\.org\//.test(c.url) ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title || "Unknown source");
     return `<li${id}${c.verified ? "" : ' class="bad"'}><b>${c.n}</b> <q>${esc(c.quote)}</q>
-      ${c.verified ? "" : '<p class="warn">This quote was not found in the paper.</p>'}
-      <p class="where">${link}<br>${esc(c.section)}${c.page ? `, page ${c.page}` : ""}</p></li>`;
+      ${c.verified ? "" : '<p class="warn">This quote was not found in the paper.</p>'}${c.warning ? `<p class="warn">${esc(c.warning)}</p>` : ""}
+      <p class="where">${link}<br>${esc(c.section)}${c.page ? `, ${pdf(c)}` : ""}</p></li>`;
   }).join("");
   $("sheet").hidden = false;
   $("summary").textContent = `${plural(r.tool_calls, "lookup")}, ${r.seconds.toFixed(1)} seconds, ` +
-    `${r.usage.input_tokens + r.usage.output_tokens + r.usage.cache_read_tokens + r.usage.cache_write_tokens} tokens, $${r.usage.cost_usd.toFixed(4)}`;
+    `${(r.usage.input_tokens + r.usage.output_tokens + r.usage.cache_read_tokens + r.usage.cache_write_tokens).toLocaleString()} tokens, $${r.usage.cost_usd.toFixed(4)}`;
   $("trail").open = false;
 }
 function fail(message) {

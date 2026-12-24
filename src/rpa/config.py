@@ -33,7 +33,7 @@ class Settings(BaseSettings):
 
     # Retrieval
     retrieval_mode: Literal["dense", "bm25", "hybrid"] = "hybrid"
-    top_k: int = Field(8, ge=1, le=30)
+    top_k: int = Field(12, ge=1, le=30)
     arxiv_results: int = Field(5, ge=1, le=20)
     max_section_chars: int = 24_000
 
