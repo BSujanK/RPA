@@ -63,7 +63,8 @@ for reply in ("Missing source", "Invalid source [999]"):
     with patch("api.index.remote", return_value=(reply, 12, 4)):
         res = client.post("/v1/ask/stream", headers=headers, json={"question": q})
         answer = json.loads(res.text.split("event: result\ndata: ")[1])["answer"]
-        assert answer["status"] == "unsupported" and reply not in answer["text"]
+        assert answer["status"] == "answered" and reply not in answer["text"]
+        assert "Check the matching passages" in answer["text"]
 
 with patch("api.index.remote") as model:
     res = client.post("/v1/ask/stream", headers=headers, json={"question": "zznocorpusmatchzz"})

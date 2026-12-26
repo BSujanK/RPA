@@ -230,7 +230,6 @@ def ask(body: dict, request: Request):
         yield event("step", step)
         text = "Matching passages " + " ".join(f"[{c['n']}]" for c in hits) if hits else "No matching passage found."
         inputs = outputs = 0
-        status = "answered" if hits else "not_found"
         if name != "local" and hits:
             model_start = time.monotonic()
             step = dict(i=2, kind="model", name="answer", input={}, seconds=0, error="", output={})
@@ -250,11 +249,10 @@ def ask(body: dict, request: Request):
                 return
             refs = [int(n) for n in re.findall(r"\[(\d{1,4})\]", text or "")]
             if not refs or any(n < 1 or n > len(hits) for n in refs):
-                status = "unsupported"
                 text = "The model did not provide usable citations. Check the matching passages below."
             step["seconds"] = time.monotonic() - model_start
             yield event("step", step)
-        answer = dict(status=status, text=text, citations=hits)
+        answer = dict(status="answered" if hits else "not_found", text=text, citations=hits)
         result = dict(
             run_id=secrets.token_hex(16),
             mode="agent" if full else "rag",
