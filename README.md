@@ -22,7 +22,9 @@ and marks each quote on the original PDF page.
 [Results](#results) &nbsp;·&nbsp;
 [Docs](docs/README.md)
 
-<p><img src="docs/assets/demo.gif" alt="Asking which core abilities LongMemEval evaluates, then opening the first quote highlighted on page 1 of the paper" width="100%"></p>
+<a href="https://citefold.vercel.app/#example"><img src="docs/assets/demo.gif" alt="The live demo: asking how MemGPT manages its own memory, then the matching lines highlighted on page 3 of the paper" width="100%"></a>
+
+<sub>The demo on the <a href="https://citefold.vercel.app/#example">live site</a>. No sign-in or key needed to watch it.</sub>
 
 </div>
 
@@ -191,9 +193,9 @@ project and run the checks. Please report security problems [privately](SECURITY
 
 Made by Nishmitha Vijay, B Sujan Kumar, Apeksha Sanjay Hudali and Anjali.
 
-The papers belong to their authors; [see the list and their licences](corpus/README.md). The demo shows
-[LongMemEval](https://arxiv.org/abs/2410.10813) by Di Wu and co-authors, used under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with highlights added. Thank you to arXiv for use of its open access
+The papers belong to their authors; [see the list and their licences](corpus/README.md). The images show
+[MemGPT](https://arxiv.org/abs/2310.08560) by Charles Packer and co-authors, and [LongMemEval](https://arxiv.org/abs/2410.10813) by Di Wu
+and co-authors, both used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) with highlights added. Thank you to arXiv for use of its open access
 interoperability.
 
 To cite CiteFold, use "Cite this repository" on GitHub or [CITATION.cff](CITATION.cff).
