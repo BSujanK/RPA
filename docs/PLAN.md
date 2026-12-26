@@ -1,5 +1,7 @@
 # RPA — build plan (final draft, revision 6)
 
+> This is the original plan, kept as a record. For how CiteFold works today, read [Architecture](ARCHITECTURE.md).
+
 **Goal:** a research-paper assistant that decides where to look — local index, a specific
 section, or arXiv — and answers with references a reader can check, plus the evidence to say
 when that extra work is worth paying for.

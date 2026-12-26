@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: If you use CiteFold in your work, please cite it as below.
+type: software
+title: "CiteFold: a research paper assistant that checks its citations"
+abstract: >-
+  Answers questions about research papers with quotes that are checked word for word and marked on the original PDF page.
+  An agent decides whether to search an index, read a section, or search arXiv, and is measured against plain RAG.
+authors:
+  - given-names: Nishmitha
+    family-names: Vijay
+  - given-names: B Sujan
+    family-names: Kumar
+  - given-names: Apeksha Sanjay
+    family-names: Hudali
+  - name: Anjali
+repository-code: "https://github.com/BSujanK/CiteFold"
+url: "https://citefold.vercel.app/"
+version: 0.1.0
+keywords:
+  - retrieval-augmented generation
+  - research papers
+  - citations
+  - LLM agents

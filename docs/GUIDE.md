@@ -1,165 +1,193 @@
-# CiteFold operator guide
+# Guide
 
-[Back to CiteFold](../README.md)
+How to set up, run and evaluate CiteFold. Start with the [quick start](../README.md#quick-start), then come here for
+the rest. Run every command from the repository root. The Python package and the command are both called `rpa`.
 
-Run commands from the repository root. The Python package and command-line tool use the name `rpa`. These instructions cover the full Python server.
+- [Settings](#settings)
+- [Choosing how PDFs are read](#choosing-how-pdfs-are-read)
+- [Connecting a model](#connecting-a-model)
+- [Command line](#command-line)
+- [The web page](#the-web-page)
+- [What an answer's status means](#what-an-answers-status-means)
+- [Using your own papers](#using-your-own-papers)
+- [Privacy](#privacy)
+- [Running it as a service](#running-it-as-a-service)
+- [Evaluation](#evaluation)
+- [Troubleshooting](#troubleshooting)
 
-## Results so far
+## Settings
 
-The [recorded Gemini evaluation](../evals/results/2026-12-24-gemini-3.5-flash-lite/) contains 90 answers.
-Each of the 30 questions has an agent, plain RAG and closed-book response. The repository does not include
-blind scores for these answers, so the results do not establish whether the agent improves accuracy.
-See [evaluation](#evaluation) for the scoring procedure.
+Put settings in a file named `.env` in the repository root. [`.env.example`](../.env.example) lists the common ones. Every
+setting in [`config.py`](../src/rpa/config.py) can be set there with the prefix `RPA_`, so `top_k` becomes `RPA_TOP_K`.
+Restart the server after a change.
 
-On 24 December 2026 all 30 test questions ran on Gemini 3.5 Flash-Lite, through plain RAG and through the agent. The
-figures are medians for one question; cost is the list price.
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `RPA_LOCAL_ONLY` | `false` | Turns models off completely. Every question returns passages only. |
+| `RPA_DEFAULT_LOCAL` | `false` | Questions from people who have not signed in return passages only. Sign-in still works. |
+| `RPA_PLAIN_PDF` | `false` | Uses the light PDF reader instead of Docling |
+| `RPA_MODEL` | `gemini-helium` | The model for the command line and for a key kept on the server |
+| `RPA_MAX_TOOL_CALLS` | `5` | Tool calls allowed for one question. 5 is also the maximum. |
+| `RPA_DEADLINE_S` | `240` | Seconds allowed for one question |
+| `RPA_MAX_COST_USD` | `0.75` | Dollars allowed for one question |
+| `RPA_DAILY_BUDGET_USD` | `0` | The server takes no new questions once it has spent this in a day. 0 means no limit. |
+| `RPA_TRACE_DAYS` | `0` | The server deletes traces older than this. 0 keeps them. |
 
-| Question type | System | Gave an answer | Seconds | Tokens | Cost |
-| --- | --- | --- | --- | --- | --- |
-| Single fact | Plain RAG | 10/10 | 2.2 | 4,171 | $0.0026 |
-| | Agent | 10/10 | 7.6 | 15,392 | $0.0057 |
-| Comparison | Plain RAG | 10/10 | 6.7 | 5,361 | $0.0055 |
-| | Agent | 10/10, one partial | 10.4 | 32,730 | $0.0134 |
-| Needs a new paper | Plain RAG | 0/10 | 2.0 | 4,062 | $0.0022 |
-| | Agent | 8/10 | 52.6 | 37,713 | $0.0118 |
+A question can pass its time or cost limit by the one step that is already running.
 
-**Giving an answer is not the same as being right.** The scoring procedure hides which system wrote each answer. Until scoring is complete, this does not say which questions justify the agent's extra calls. Plain RAG cannot
-reach papers outside its index, so its 0/10 there is expected.
+## Choosing how PDFs are read
 
-Also measured: [how well search finds things](RETRIEVAL.md) and [how well PDFs are read](PARSING_QA.md).
+| | Light reader | Docling |
+| --- | --- | --- |
+| Setting | `RPA_PLAIN_PDF=true` | `RPA_PLAIN_PDF=false` |
+| Time for 25 papers | About 3 minutes, download included | About 3 seconds a page, so close to half an hour |
+| Disk | About 3 GB | About 5 GB |
+| Sections | One for each page | The paper's real sections |
+| Tables | Plain text | Rebuilt as tables, with damaged rows flagged |
 
-## Connect a provider in the browser
+Use Docling with the agent, since reading a section is one of its tools. With 16 GB of memory,
+`uv run rpa ingest --workers 3` is faster. [How well Docling reads these papers](PARSING_QA.md).
 
-On Windows, start the app from this folder with Python 3.12 or 3.13 and uv.
+Each reader has its own index. After switching, run `uv run rpa ingest` again.
 
-```powershell
-uv sync --locked
-$env:RPA_PLAIN_PDF = "true"
-$env:RPA_DEFAULT_LOCAL = "true"
-$env:RPA_LOCAL_ONLY = "false"
-uv run rpa ingest  # first launch only
-uv run rpa serve --host 127.0.0.1 --port 8000
-```
+## Connecting a model
 
-Open [RPA](http://127.0.0.1:8000). Choose [Groq](https://console.groq.com/keys) or
-[Gemini](https://aistudio.google.com/apikey) and enter the matching key, or continue with local search.
-RPA checks model access before it starts a session. The browser uses GPT-OSS 120B on Groq and
-Gemini 3.5 Flash Lite on Google. Account quotas and billing still apply. Use Library to find papers by
-title, year or ID. Select two to draft a comparison. Download an answer as Markdown to keep its sources.
+### In the browser
 
-### Privacy and deployment
+Set `RPA_DEFAULT_LOCAL=true`, leave `RPA_LOCAL_ONLY` off, and start the server. Each person signs in with their own key:
 
-- The provider receives the key, questions and selected passages. Agent mode can also send search terms
-  to arXiv. Only enter a key on a trusted RPA server. Use HTTPS outside localhost.
-- The server holds provider keys in memory. A random session token and recent questions are in browser
-  session storage. Sign out to revoke the token. Closing a tab alone leaves the server session until expiry.
-  In-flight requests may finish. Traces with questions, answers and passages remain on disk until pruned.
-- Set `RPA_TRACE_DAYS` for retention. Exclude Authorization, X-Provider-Key and X-RPA-Session headers
-  from logs. Use `RPA_API_KEYS` to restrict server access independently of provider keys.
-- `RPA_DEFAULT_LOCAL=true` keeps API requests without provider sessions local. `RPA_LOCAL_ONLY=true`
-  disables provider login entirely. For server-managed CLI calls use `RPA_MODEL=groq/openai/gpt-oss-120b`
-  with `GROQ_API_KEY`, or `RPA_MODEL=gemini-3.5-flash-lite` with `GEMINI_API_KEY`.
-- This deployment uses a single application process. Session tokens expire after 60 minutes by default.
-  The default capacity is 128 sessions, four simultaneous validation requests and four simultaneous questions,
-  with up to two active questions per browser session.
-  Use an external Qdrant service for shared indexing. Before adding app replicas, move session storage,
-  quotas and cancellation to coordinated services and verify isolation under load.
+| Provider | Model used | Get a key |
+| --- | --- | --- |
+| Gemini | Gemini 3.5 Flash-Lite | [aistudio.google.com](https://aistudio.google.com/apikey) |
+| Groq | GPT-OSS 120B | [console.groq.com](https://console.groq.com/keys) |
 
-## Run locally without an API key
+The server checks the key with the provider before it starts a session. Your account's quotas and prices apply.
 
-On Windows with Python 3.12 or 3.13 and uv, run the following in PowerShell from the project folder.
+### On the server or the command line
 
-```powershell
-uv sync --locked
-$env:RPA_PLAIN_PDF = "true"
-$env:RPA_LOCAL_ONLY = "true"
-uv run rpa ingest
-uv run rpa serve --host 127.0.0.1 --port 8000
-```
+Put one of these in `.env`:
 
-Open [RPA](http://127.0.0.1:8000). The first ingestion downloads PDFs and an embedding model. On later
-starts set the same two variables and run the serve command. Stop the server before rebuilding its embedded
-index. Use `/readyz` to check that the index contains passages.
+| Provider | Key | Model |
+| --- | --- | --- |
+| Gemini | `GEMINI_API_KEY` | `RPA_MODEL=gemini-3.5-flash-lite` |
+| Groq | `GROQ_API_KEY` | `RPA_MODEL=groq/openai/gpt-oss-120b` |
+| Claude | `ANTHROPIC_API_KEY` | `RPA_MODEL=claude-opus-5-6` |
 
-Local-only mode returns matching excerpts with page links. It can compare passages from named papers,
-but it cannot synthesize a conclusion or discover new papers. Try "Which embedding model did Voyager use
-for its skill library?" Select a numbered reference to open the original page. Verification checks that the
-words occur there. It does not establish that the selected passage answers every part of your question.
+The recorded evaluation used Gemini 3.5 Flash-Lite. The Groq connection is covered by tests with recorded replies, not by
+an evaluation run.
 
-The lightweight PDF reader uses embedded text and page numbers. For section outlines and reconstructed
-tables use the default Docling reader. Each reader has its own index, so run ingestion again after switching.
-The server reports both settings at `/v1/capabilities`. Local-only mode applies to all answer modes and
-disables the paid comparison runner. Remove both overrides before following the model-backed setup.
+The command line uses this key straight away. The server uses it for people who have not signed in only when
+`RPA_DEFAULT_LOCAL=false`. Everyone who can reach the server then spends your money, so set `RPA_API_KEYS` before you share
+it.
 
-## Start
-
-You need Python 3.12 or 3.13, [uv](https://docs.astral.sh/uv/), about 5 GB of disk, and a [Gemini API key](https://aistudio.google.com/apikey). A Claude
-key works too.
-
-```bash
-uv sync
-cp .env.example .env   # then put your key after GEMINI_API_KEY=
-uv run rpa ingest
-uv run rpa ask "How do LongMemEval and LoCoMo differ in the way they evaluate agent memory?"
-```
-
-`ingest` downloads and parses the papers once, at roughly 3 seconds a page. With 16 GB of memory, `--workers 3` is
-faster. After that:
+## Command line
 
 | Command | What it does |
 | --- | --- |
-| `rpa ask "..." --mode rag` | Answer with plain RAG. Also `agent`, or `auto` (the default), which picks. |
-| `rpa trace last` | Every step of the last run, with tokens and cost |
-| `rpa serve` | Web page and API at http://127.0.0.1:8000 |
-| `rpa inspect 2310.08560` | Each PDF page beside the text taken from it |
+| `uv run rpa ingest` | Downloads, reads and indexes the papers |
+| `uv run rpa ask "..."` | Answers a question. Add `--mode rag` or `--mode agent` to choose; the default, `auto`, picks for you. |
+| `uv run rpa trace last` | Shows every step of the last run, with tokens and cost |
+| `uv run rpa serve` | Starts the web page and the API at http://127.0.0.1:8000 |
+| `uv run rpa inspect 2310.08560` | Writes a page that shows each PDF page beside the text taken from it |
 
-To use other papers, edit `corpus/papers.yaml` and run `rpa ingest` again. Every setting in
-[`config.py`](../src/rpa/config.py) can be changed with an `RPA_` variable or in `.env`.
+On Windows, these work in PowerShell as written.
 
-## How it answers
+## The web page
 
-**Plain RAG:** one search, one answer.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/citation-dark.webp">
+  <img src="assets/citation-light.webp" alt="Quotes on the left, and page 1 of LongMemEval on the right with the first quote highlighted" width="100%">
+</picture>
 
-**The agent** chooses its own steps, built with LangGraph:
+The map on the right has one cell for each page of each paper. Pages that were read turn black and pages that were quoted
+turn orange. Choose a quote to see its page with the words marked, or any cell to read that page.
 
-| Tool | Use |
-| --- | --- |
-| `search_index(query)` | Find passages in the 25 papers |
-| `read_section(paper_id, section)` | Read a whole section of a paper |
-| `search_arxiv(query)` | Find papers that are not in the index. It can then open one, which takes about a minute the first time. |
+Type `@` in the question box to pick a paper by name. In **Library**, find papers by title, year or ID, and select two to
+draft a comparison. **Download answer and sources** saves the answer as Markdown.
 
-It grades what a search returned and rewrites the query once if the result is weak. It stops after 5 tool calls, 240
-seconds, or $0.75, then answers from what it has.
-
-**The router** (`auto`) sends easy questions to plain RAG and the rest to the agent. If plain RAG cannot answer, the
-agent takes over from what was already found.
-
-### What the status means
+## What an answer's status means
 
 | Status | Meaning |
 | --- | --- |
 | `answered` | Every quote was found word for word in the passage it cites |
 | `partial` | Something is missing or could not be supported. Bad quotes are marked. |
-| `not_found` | The search found no supporting passage |
+| `not_found` | No supporting passage was found |
 | `unsupported` | No quote could be verified. Do not rely on it. |
 
-### The web page
+A verified quote proves that the words are in the paper. It does not prove that the sentence citing them is right.
 
-The map on the right has one cell for each page of each paper. While a question is being answered, a route is drawn
-through the pages that were read, and the pages that were quoted turn orange. Choose a quote to see the real page with
-the words marked on it, or any cell to read that page. Type `@` to pick a paper by name.
+## Using your own papers
 
-## What to be careful about
+Edit [`corpus/papers.yaml`](../corpus/papers.yaml): each entry needs an arXiv ID, a short name, a year and a title. Then run
+`uv run rpa ingest` again. Stop the server first, because the built-in index can be open in one process only.
 
-- A verified quote proves that the words are in the paper. It does not prove that the sentence citing them is right.
-- Numbers from tables need checking against the PDF. Rows that were parsed together or lost their label are
-  detected and flagged, but a wrong label is not. [Details](PARSING_QA.md).
-- arXiv sometimes refuses searches from shared cloud addresses. RPA waits and retries, then says that new papers could
-  not be checked.
-- Traces in `runs/` hold questions and passages from papers. The Docker setup deletes them after 30 days; otherwise they
-  are kept until you set `RPA_TRACE_DAYS`.
-- API keys are shared secrets. The spending limit covers the whole server, not each key.
-- Run one copy of the server. The arXiv request limit and the daily spending limit are kept inside one process.
+The evaluation questions are written for the 25 papers that come with CiteFold.
+
+## Privacy
+
+- **Provider keys** entered in the browser are kept in the server's memory, never on disk. They are dropped when the person
+  signs out, when the session ends (60 minutes by default) or when the server stops. Closing the tab does not sign out.
+- **The provider** receives the key, the question and the passages found for it.
+- **arXiv** receives search terms when the agent looks for new papers.
+- **Traces** in `runs/` hold questions, answers and passages. Set `RPA_TRACE_DAYS` to have the server delete them.
+- **The browser** keeps the session token and recent questions until the tab is closed.
+
+Only enter a key on a server you trust, over HTTPS unless it is on your own machine. The server refuses provider sign-in
+over plain HTTP from any other address.
+
+## Running it as a service
+
+```bash
+cp .env.example .env
+```
+
+Fill in `RPA_API_KEYS`, which people will need to reach the server. `openssl rand -hex 32` makes a good one. If the
+server should answer with its own model key, add the key and set `RPA_DEFAULT_LOCAL=false`. Otherwise people sign in with
+theirs. Then:
+
+```bash
+docker compose run --rm app ingest
+```
+
+```bash
+docker compose up -d
+```
+
+This runs the app and a Qdrant server. The app listens on this machine only, so put a TLS proxy in front of it before you
+open it to others. It stops taking questions after $20 in a day and deletes traces after 30 days, unless you change that.
+
+**API**
+
+```bash
+curl http://127.0.0.1:8000/v1/ask \
+  -H "Authorization: Bearer $RPA_API_KEYS" \
+  -H "Content-Type: application/json" \
+  -d '{"question": "What is MemGPT?", "mode": "auto"}'
+```
+
+| Path | Use |
+| --- | --- |
+| `POST /v1/ask` | Ask and wait for the whole answer |
+| `POST /v1/ask/stream` | Ask and receive each step as it happens |
+| `GET /v1/runs/{id}` | The trace of a run |
+| `GET /v1/papers` | The papers in the index |
+| `GET /healthz` | Is the process running? |
+| `GET /readyz` | Is the index loaded? Check this before you send traffic. |
+| `/docs` | Everything else |
+
+**Before you open it to others**
+
+- Run one copy. Sessions, spending limits and the arXiv request limit are kept in one process.
+- API keys are shared secrets, and the daily limit covers the whole server rather than each key.
+- Questions already running can finish after the daily limit is reached.
+- Turn off response buffering in the proxy for `/v1/ask/stream`.
+- Keep the headers `Authorization`, `X-Provider-Key` and `X-RPA-Session` out of the proxy's logs, and query strings too, since
+  page requests can contain quotes.
+- Check [the papers' licences](../corpus/README.md). The app shows pages from the PDFs to everyone who can reach it.
+
+The log has one JSON line for each question, with its status, time, tokens and cost, but never the question itself.
+
+The live demo is a smaller program with its own instructions: [`deploy/vercel`](../deploy/vercel/README.md).
 
 ## Evaluation
 
@@ -168,8 +196,17 @@ outside the index. Each has a gold answer and quotes that are checked against th
 
 ```bash
 uv run rpa eval run eval_runs/first
+```
+
+```bash
 uv run rpa eval score eval_runs/first
+```
+
+```bash
 uv run rpa eval traces eval_runs/first
+```
+
+```bash
 uv run rpa eval report eval_runs/first
 ```
 
@@ -181,64 +218,21 @@ uv run rpa eval report eval_runs/first
    works out what routing would have saved.
 
 The rule was fixed in advance: the agent is worth it for a question type if it wins more questions than it loses there.
-Ten questions a type is few, so the report shows intervals. The questions were written by Claude while building this;
+Ten questions a type is few, so the report shows intervals. The questions were written by Claude while building this, so
 check the gold answers as you score.
 
-The order of the two systems is mixed from question to question, so neither always gets the colder start.
+The [recorded run](../evals/results/2026-12-24-gemini-3.5-flash-lite/) cost $0.45 at list prices. It has 90 answers and no scores yet.
 
-To run the first step on GitHub, add the repository secret `GEMINI_API_KEY`, start the **Evaluation** workflow, and
-download its `eval-run` artifact. It tries one question before paying for the rest, and removes the papers' text from
-the traces.
+To do the first step on GitHub, add the repository secret `GEMINI_API_KEY`, start the **Evaluation** workflow and download
+its `eval-run` artifact. It tries one question before paying for the rest, and removes the papers' text from the traces.
 
-## Running it as a service
+## Troubleshooting
 
-```bash
-cp .env.example .env   # then fill in GEMINI_API_KEY and RPA_API_KEYS
-docker compose run --rm app ingest
-docker compose up -d
-```
-
-This runs a Qdrant server and the app, which listens on this machine only. Put a TLS proxy in front before opening it
-to others. The app stops taking questions once it has spent $20 in a day (`RPA_DAILY_BUDGET_USD`). It logs one JSON line
-per question with the status, time, tokens and cost, but never the question itself.
-
-```bash
-curl http://127.0.0.1:8000/v1/ask -H "Authorization: Bearer $RPA_API_KEYS" -H "Content-Type: application/json" \
-  -d '{"question": "What is MemGPT?", "mode": "auto"}'
-```
-
-`/v1/ask/stream` sends each step as it happens, `/v1/runs/{id}` returns a trace, `/healthz` and `/readyz` are for
-monitoring, and `/docs` describes the rest.
-
-Use `/healthz` for process liveness and `/readyz` to check the index before routing traffic. Neither probe
-calls the model. Run one server process per data directory. Spending counters, concurrency limits and stream
-cancellation live in that process. In-flight requests can finish after the spending threshold is reached.
-
-Keep the runs volume private. Local traces include error details that the HTTP API omits. API responses
-use `Cache-Control: no-store`. Disable proxy buffering on the stream endpoint and omit query strings from
-proxy logs because page requests can include quoted passages.
-
-Choose a server model with `RPA_MODEL`. The [model adapters](../src/rpa/llm.py) support Gemini, Groq and Claude. Provider quotas, prices and retention policies depend on the account. Reported costs use list prices.
-
-## Development
-
-```bash
-uv run pytest && uv run ruff check && uv run ruff format --check && uv run mypy
-```
-
-The web page is in `web/` (React, TypeScript, Vite). Its built files are kept in `src/rpa/static`, so running RPA does
-not need Node. After changing it, build it and commit both. `npm run dev` works against a running `rpa serve`.
-
-```bash
-cd web && npm ci && npm test && npm run build
-```
-
-The tests need no network, API key, or papers. [`docs/PLAN.md`](PLAN.md) records the design and why it was chosen.
-
-## Data and terms
-
-RPA keeps to the [arXiv API terms](https://info.arxiv.org/help/api/tou.html): one connection, at least 3 seconds
-between requests, and cached results. Papers belong to their authors, so PDFs and their text stay in `data/`, which is
-never committed.
-
-Thank you to arXiv for use of its open access interoperability.
+| What you see | What to do |
+| --- | --- |
+| The library is empty, or `/readyz` says the index is not ready | Run `uv run rpa ingest`. If you changed `RPA_PLAIN_PDF`, the new reader needs its own index. |
+| The index is already open in another process | Stop the other `rpa` command or server. The built-in index allows one at a time. |
+| "Session expired" | Sign in again. `RPA_SESSION_MINUTES` changes how long a session lasts. |
+| The provider rejects the key | Check that the key belongs to the provider you selected and can use the model |
+| New papers could not be checked | arXiv is refusing requests from your address. Try again later. |
+| No matching passages | Name a paper and a specific term. Passage search does not guess what you meant. |
