@@ -16,6 +16,7 @@ authors:
 repository-code: "https://github.com/BSujanK/CiteFold"
 url: "https://citefold.vercel.app/"
 version: 0.1.0
+license: MIT
 keywords:
   - retrieval-augmented generation
   - research papers

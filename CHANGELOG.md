@@ -7,6 +7,7 @@ tagged releases yet, so entries are grouped by date.
 
 ### Added
 
+- MIT License
 - Architecture page, contributor and security guides, issue forms, and instructions for building the hosted demo
 - Each paper's licence, in `corpus/README.md`
 - Security headers for the hosted demo

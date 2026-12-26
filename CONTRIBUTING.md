@@ -45,4 +45,6 @@ change; CI fails if it is out of date. While you work, `npm run dev` runs agains
 - **No paper content is committed.** PDFs and parsed text stay in `data/`.
 - **No keys**, in code, tests, traces or screenshots.
 
+By contributing, you agree that your work is shared under the [MIT License](LICENSE).
+
 [Architecture](docs/ARCHITECTURE.md) shows where each part of the code lives.

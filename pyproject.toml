@@ -3,6 +3,8 @@ name = "rpa"
 version = "0.1.0"
 description = "Research paper assistant that decides where to look, and answers with references you can check."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.14"
 keywords = ["agents", "arxiv", "citations", "docling", "langgraph", "qdrant", "rag", "research-papers"]
 classifiers = [

@@ -12,6 +12,7 @@ and marks each quote on the original PDF page.
 
 [![CI](https://github.com/BSujanK/CiteFold/actions/workflows/ci.yml/badge.svg)](https://github.com/BSujanK/CiteFold/actions/workflows/ci.yml)
 [![Python 3.12 | 3.13](https://img.shields.io/badge/python-3.12%20%7C%203.13-3776ab?logo=python&logoColor=white)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-ff5924)](LICENSE)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
@@ -196,3 +197,8 @@ The papers belong to their authors; [see the list and their licences](corpus/REA
 interoperability.
 
 To cite CiteFold, use "Cite this repository" on GitHub or [CITATION.cff](CITATION.cff).
+
+## License
+
+CiteFold's code is under the [MIT License](LICENSE). That does not cover the papers, or the fonts and libraries in the web page, which
+keep [their own licences](web/public/licenses.txt).
