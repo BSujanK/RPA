@@ -8,12 +8,75 @@ The included collection is 25 arXiv papers on memory for LLM agents.
 
 ## Results so far
 
-**The agent has not been compared with plain RAG yet.** The 30 questions, the runner, blind scoring and the report are
-ready, but nobody has run them against the live model or scored the answers. Both model adapters have only been tested with
-scripted replies. So this README does not say which questions justify the agent's extra calls; [the evaluation](#evaluation)
-will.
+The [recorded Gemini evaluation](evals/results/2026-12-24-gemini-3.5-flash-lite/) contains 90 answers.
+Each of the 30 questions has an agent, plain RAG and closed-book response. The repository does not include
+blind scores for these answers, so the results do not establish whether the agent improves accuracy.
+See [evaluation](#evaluation) for the scoring procedure.
 
 What has been measured: [how well search finds things](docs/RETRIEVAL.md) and [how well PDFs are read](docs/PARSING_QA.md).
+
+## Connect a provider in the browser
+
+On Windows, start the app from this folder with Python 3.12 or 3.13 and uv.
+
+```powershell
+uv sync --locked
+$env:RPA_PLAIN_PDF = "true"
+$env:RPA_DEFAULT_LOCAL = "true"
+$env:RPA_LOCAL_ONLY = "false"
+uv run rpa ingest  # first launch only
+uv run rpa serve --host 127.0.0.1 --port 8000
+```
+
+Open [RPA](http://127.0.0.1:8000). Choose [Groq](https://console.groq.com/keys) or
+[Gemini](https://aistudio.google.com/apikey) and enter the matching key, or continue with local search.
+RPA checks model access before it starts a session. The browser uses Llama 3.3 70B Versatile on Groq and
+Gemini 3.5 Flash Lite on Google. Account quotas and billing still apply. Use Library to find papers by
+title, year or ID. Select two to draft a comparison. Download an answer as Markdown to keep its sources.
+
+### Privacy and deployment
+
+- The provider receives the key, questions and selected passages. Agent mode can also send search terms
+  to arXiv. Only enter a key on a trusted RPA server. Use HTTPS outside localhost.
+- The server holds provider keys in memory. A random session token and recent questions are in browser
+  session storage. Sign out to revoke the token. Closing a tab alone leaves the server session until expiry.
+  In-flight requests may finish. Traces with questions, answers and passages remain on disk until pruned.
+- Set `RPA_TRACE_DAYS` for retention. Exclude Authorization, X-Provider-Key and X-RPA-Session headers
+  from logs. Use `RPA_API_KEYS` to restrict server access independently of provider keys.
+- `RPA_DEFAULT_LOCAL=true` keeps API requests without provider sessions local. `RPA_LOCAL_ONLY=true`
+  disables provider login entirely. For server-managed CLI calls use `RPA_MODEL=groq/openai/gpt-oss-120b`
+  with `GROQ_API_KEY`, or `RPA_MODEL=gemini-3.5-flash-lite` with `GEMINI_API_KEY`.
+- This deployment uses a single application process. Session tokens expire after 60 minutes by default.
+  The default capacity is 128 sessions, four simultaneous validation requests and four simultaneous questions,
+  with up to two active questions per browser session.
+  Use an external Qdrant service for shared indexing. Before adding app replicas, move session storage,
+  quotas and cancellation to coordinated services and verify isolation under load.
+
+## Run locally without an API key
+
+On Windows with Python 3.12 or 3.13 and uv, run the following in PowerShell from the project folder.
+
+```powershell
+uv sync --locked
+$env:RPA_PLAIN_PDF = "true"
+$env:RPA_LOCAL_ONLY = "true"
+uv run rpa ingest
+uv run rpa serve --host 127.0.0.1 --port 8000
+```
+
+Open [RPA](http://127.0.0.1:8000). The first ingestion downloads PDFs and an embedding model. On later
+starts set the same two variables and run the serve command. Stop the server before rebuilding its embedded
+index. Use `/readyz` to check that the index contains passages.
+
+Local-only mode returns matching excerpts with page links. It can compare passages from named papers,
+but it cannot synthesize a conclusion or discover new papers. Try "Which embedding model did Voyager use
+for its skill library?" Select a numbered reference to open the original page. Verification checks that the
+words occur there. It does not establish that the selected passage answers every part of your question.
+
+The lightweight PDF reader uses embedded text and page numbers. For section outlines and reconstructed
+tables use the default Docling reader. Each reader has its own index, so run ingestion again after switching.
+The server reports both settings at `/v1/capabilities`. Local-only mode applies to all answer modes and
+disables the paid comparison runner. Remove both overrides before following the model-backed setup.
 
 ## Start
 
@@ -133,6 +196,14 @@ curl http://127.0.0.1:8000/v1/ask -H "Authorization: Bearer $RPA_API_KEYS" -H "C
 
 `/v1/ask/stream` sends each step as it happens, `/v1/runs/{id}` returns a trace, `/healthz` and `/readyz` are for
 monitoring, and `/docs` describes the rest.
+
+Use `/healthz` for process liveness and `/readyz` to check the index before routing traffic. Neither probe
+calls the model. Run one server process per data directory. Spending counters, concurrency limits and stream
+cancellation live in that process. In-flight requests can finish after the spending threshold is reached.
+
+Keep the runs volume private. Local traces include error details that the HTTP API omits. API responses
+use `Cache-Control: no-store`. Disable proxy buffering on the stream endpoint and omit query strings from
+proxy logs because page requests can include quoted passages.
 
 **About the model.** The name in `RPA_MODEL` decides which API is used. The default, `gemini-helium`, needs
 `GEMINI_API_KEY` and has a free tier. Free keys allow few requests a minute and a day: RPA waits when the minute is
