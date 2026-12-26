@@ -7,7 +7,7 @@ import pytest
 from rpa import api, sessions
 from rpa.config import Settings
 from rpa.groq import Groq
-from rpa.llm import LLMError, LLMNotConfigured
+from rpa.llm import LLMError, LLMNotConfigured, connect_model
 
 from .conftest import say
 from .test_api import ASK
@@ -165,6 +165,25 @@ def test_keys_are_not_saved_in_evaluations(monkeypatch):
     settings = Settings()
     assert settings.groq_key == settings.gemini_key == KEY
     assert KEY not in settings.model_dump_json() and KEY not in repr(settings)
+
+
+@pytest.mark.parametrize(
+    ("model", "name"),
+    [("groq/x", "GROQ_API_KEY"), ("gemini-x", "GEMINI_API_KEY"), ("claude-x", "ANTHROPIC_API_KEY")],
+)
+def test_env_file_key_reaches_its_own_provider(tmp_path, monkeypatch, model, name):
+    names = ("GROQ_API_KEY", "GEMINI_API_KEY", "ANTHROPIC_API_KEY")
+    for n in names:
+        monkeypatch.delenv(n, raising=False)
+    (tmp_path / ".env").write_text("".join(f"{n}=key-for-{n}\n" for n in names))
+    settings = Settings(_env_file=tmp_path / ".env", model=model)
+    assert settings.model_key == f"key-for-{name}"
+    assert "key-for" not in settings.model_dump_json() + repr(settings)
+
+
+def test_env_file_key_is_used_by_claude():
+    llm = connect_model("claude-x", max_tokens=1, timeout_s=1, key=KEY)
+    assert llm.client.api_key == KEY
 
 
 def test_logout_cancels_and_releases_session():

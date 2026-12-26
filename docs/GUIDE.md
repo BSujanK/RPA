@@ -19,7 +19,7 @@ figures are medians for one question; cost is the list price.
 | Single fact | Plain RAG | 10/10 | 2.2 | 4,171 | $0.0026 |
 | | Agent | 10/10 | 7.6 | 15,392 | $0.0057 |
 | Comparison | Plain RAG | 10/10 | 6.7 | 5,361 | $0.0055 |
-| | Agent | 10/10, one partial | 10.4 | 32,730 | $0.0134 |
+| | Agent | 9 complete, 1 partial | 10.4 | 32,730 | $0.0134 |
 | Needs a new paper | Plain RAG | 0/10 | 2.0 | 4,062 | $0.0022 |
 | | Agent | 8/10 | 52.6 | 37,713 | $0.0118 |
 
@@ -218,7 +218,7 @@ Keep the runs volume private. Local traces include error details that the HTTP A
 use `Cache-Control: no-store`. Disable proxy buffering on the stream endpoint and omit query strings from
 proxy logs because page requests can include quoted passages.
 
-Choose a server model with `RPA_MODEL`. The [model adapters](../src/rpa/llm.py) support Gemini, Groq and Claude. Provider quotas, prices and retention policies depend on the account. Reported costs use list prices.
+Choose a server model with `RPA_MODEL`. For Claude, set `RPA_MODEL=claude-opus-5-6` and `ANTHROPIC_API_KEY` in the server's private `.env`. Claude is available through the CLI and server configuration. Browser sign-in supports Gemini and Groq. The [model adapters](../src/rpa/llm.py) support Gemini, Groq and Claude. Provider quotas, prices and retention policies depend on the account. Reported costs use list prices.
 
 ## Development
 
@@ -233,7 +233,7 @@ not need Node. After changing it, build it and commit both. `npm run dev` works 
 cd web && npm ci && npm test && npm run build
 ```
 
-The tests need no network, API key, or papers. [`docs/PLAN.md`](PLAN.md) records the design and why it was chosen.
+The tests use simulated provider responses. The gold-quote check skips if the evaluation papers are missing. [`docs/PLAN.md`](PLAN.md) records the design and why it was chosen.
 
 ## Data and terms
 

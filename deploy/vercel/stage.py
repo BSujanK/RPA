@@ -8,7 +8,7 @@ import pypdfium2 as pdf
 
 base = Path("data/citefold")
 data = base / "data"
-data.mkdir(exist_ok=True)
+data.mkdir(parents=True, exist_ok=True)
 papers = json.load(urllib.request.urlopen("http://127.0.0.1:8000/v1/papers"))
 assert len(papers) == 25
 texts = {}

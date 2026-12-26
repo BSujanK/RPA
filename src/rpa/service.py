@@ -52,9 +52,11 @@ class Assistant:
             library = open_library(settings)
             box = Toolbox(settings, open_index(settings), library, library.arxiv, load_manifest(settings.corpus_file))
         self.box = box
-        key = settings.groq_key if settings.model.startswith("groq/") else settings.gemini_key
         self.llm: LLM = llm or connect_model(
-            settings.model, max_tokens=settings.max_output_tokens, timeout_s=settings.llm_timeout_s, key=key or None
+            settings.model,
+            max_tokens=settings.max_output_tokens,
+            timeout_s=settings.llm_timeout_s,
+            key=settings.model_key or None,
         )
 
     @cached_property

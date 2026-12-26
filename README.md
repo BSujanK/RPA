@@ -28,23 +28,23 @@ and marks each quote on the original PDF page.
 
 </div>
 
-A chatbot can give you a citation that looks right and isn't. CiteFold only calls an answer *answered* when every quote
-in it has been found, word for word, in the passage it cites. Then it opens the page so you can read around the quote.
+A citation can look convincing even when the paper says something different. Select a quote in CiteFold to open the
+original page and read the surrounding paragraph. Try asking *Which embedding model did Voyager use for its skill library?*
+The authors name it on [page 6](https://arxiv.org/pdf/2305.16291#page=6).
 
 ## Highlights
 
-- **Every quote is checked in code.** A quote that isn't in the source is marked, and the answer is downgraded.
+- **Check the evidence.** The full Python server compares model quotes with the retrieved passages. The hosted demo checks citation numbers against its search results.
 - **You see the real page.** Click a quote and the PDF opens with those lines highlighted.
 - **It chooses where to look.** An agent can search the index, read a whole section, or search arXiv for papers you don't
   have, within limits on steps, time and cost.
-- **It works without an API key.** Local search returns matching passages with page links. Connect Gemini, Groq or Claude
-  for written answers.
+- **It works without an API key.** Local search returns matching passages with page links. Connect Gemini or Groq in the browser for written answers. The self-hosted server and CLI also support Claude.
 - **It is measured against plain RAG.** 30 questions, the same search and the same model for both. [See the results](#results).
-- **Every run leaves a trace.** Each step is recorded with its tokens, seconds and cost.
+- **Inspect a run.** The full server saves traces with steps, token counts, timing and estimated costs. Hosted history lasts only for the current session.
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/), Python 3.12 or 3.13, and about 3 GB of disk. No API key.
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/), Python 3.12 or 3.13, and about 5 GB of free disk space for the local setup. No API key.
 
 ```bash
 git clone https://github.com/BSujanK/CiteFold.git
@@ -59,7 +59,7 @@ RPA_PLAIN_PDF=true
 RPA_LOCAL_ONLY=true
 ```
 
-Download and index the 25 papers. This took about three minutes on a clean 4-core Linux machine, and you only do it once.
+Download and index the 25 papers. The first run also downloads the embedding model. Run ingestion again if you change the library or PDF reader.
 
 ```bash
 uv run rpa ingest
@@ -97,7 +97,8 @@ uv run rpa ask "How do LongMemEval and LoCoMo differ in the way they evaluate ag
 | On your machine, with a key | Yes | Yes | Meaning and keywords |
 
 The agent described below runs in the full version, on your machine or your server. The live demo makes one search and,
-if you connect a model, one model call.
+if you connect a model and the search finds passages, one model call. With no matches, it returns immediately.
+The demo rejects missing or out-of-range citation numbers, but it cannot establish that a passage supports the model's claim.
 
 ## How it works
 
@@ -120,7 +121,7 @@ flowchart LR
 2. **Searching.** [Qdrant](https://github.com/qdrant/qdrant) combines search by meaning with search by keyword.
 3. **Deciding.** The router sends easy questions to plain RAG. The agent, built with [LangGraph](https://github.com/langchain-ai/langgraph),
    handles the rest. It grades its first results and rewrites a weak search once.
-4. **Checking.** Code compares each quote with its source. The model gets one chance to fix a bad quote.
+4. **Checking on the full server.** Code compares each quote with its source. The model gets one chance to fix a bad quote.
 
 By default the agent stops after 5 tool calls, 240 seconds or $0.75, whichever comes first, and answers from what it has.
 
@@ -150,7 +151,7 @@ one question.
 | Single fact | Plain RAG | 10/10 | 2.2 s | 4,171 | $0.0026 |
 | | Agent | 10/10 | 7.6 s | 15,392 | $0.0057 |
 | Comparison | Plain RAG | 10/10 | 6.7 s | 5,361 | $0.0055 |
-| | Agent | 10/10 | 10.4 s | 32,730 | $0.0134 |
+| | Agent | 9 complete, 1 partial | 10.4 s | 32,730 | $0.0134 |
 | Needs a new paper | Plain RAG | 0/10 | 2.0 s | 4,062 | $0.0022 |
 | | Agent | 8/10 | 52.6 s | 37,713 | $0.0118 |
 
@@ -160,8 +161,7 @@ one question.
 
 What it does show:
 
-- For single facts and comparisons, both systems answered everything, and the agent used 4 to 6 times the tokens. It has
-  to win on quality to be worth that. Scoring will tell.
+- Both systems returned ten single-fact answers. One agent comparison was partial. The agent used 3.7 times as many median tokens for single facts and 6.1 times as many for comparisons.
 - For papers outside the index, only the agent can answer, because plain RAG has no way to reach them.
 
 The [questions](evals/questions.yaml), [answers and traces](evals/results/2026-12-24-gemini-3.5-flash-lite/) are in this repository.
@@ -179,7 +179,7 @@ the fact is in the top 8 passages.
 | **Both combined, used here** | **54/72** | **29 ms** |
 | Both, then reranked | 53/72 | about 800 ms |
 
-CiteFold uses the top 12 passages, which finds 59 of 72. [The full study](docs/RETRIEVAL.md) used the Docling index.
+The full server defaults to 12 passages. At that cutoff, hybrid search found 59 of 72. [The full study](docs/RETRIEVAL.md) used the Docling index.
 
 ## Limitations
 
@@ -194,7 +194,7 @@ CiteFold uses the top 12 passages, which finds 59 of 72. [The full study](docs/R
 ## Privacy
 
 Without a key, questions stay on the server you use: yours, or the live demo's. With one, the provider you choose receives
-your question and the passages found for it, and the agent may send search terms to arXiv. Your own server also keeps traces of questions and answers in `runs/`.
+your question and the passages found for it, and the agent may send search terms to arXiv. The hosted browser keeps the provider key in memory and sends it to the backend for provider requests. Your own server also keeps traces of questions and answers in `runs/`.
 [Details and retention settings](docs/GUIDE.md#privacy-and-deployment).
 
 ## Contributing
@@ -202,7 +202,7 @@ your question and the passages found for it, and the agent may send search terms
 [Open an issue](https://github.com/BSujanK/CiteFold/issues) for a bug or a wrong answer. For a wrong answer, include the question and the
 page where the right answer is. Leave out API keys and anything private.
 
-Before you send a pull request, run the checks that CI runs. They need no network, key or papers.
+Run these checks before sending a pull request. Installing dependencies needs network access unless cached. The tests use simulated provider responses. The gold-quote check skips when the evaluation papers are missing.
 
 ```bash
 uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest

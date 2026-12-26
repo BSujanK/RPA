@@ -50,3 +50,23 @@ for name in ("groq", "gemini", "local"):
             assert result["answer"]["text"] == "Answer [1]"
         assert client.get("/v1/papers/2305.16291/pages/6", params={"quote": hit["quote"]}).json()["marks"]
         print(name, "passed")
+
+# A provider that refuses must reach the reader as a sentence, in the shape the page expects.
+refused = httpx.Response(429, request=httpx.Request("POST", "https://api.groq.com"), json={})
+with patch.object(httpx, "post", lambda *_, **__: refused):
+    headers = {"X-Citefold-Provider": "groq", "X-Provider-Key": "mock-key-only"}
+    res = client.post("/v1/ask/stream", headers=headers, json={"question": q})
+    assert "rate limit" in json.loads(res.text.split("event: error\ndata: ")[1])["detail"]
+    print("provider error passed")
+
+for reply in ("Missing source", "Invalid source [999]"):
+    with patch("api.index.remote", return_value=(reply, 12, 4)):
+        res = client.post("/v1/ask/stream", headers=headers, json={"question": q})
+        answer = json.loads(res.text.split("event: result\ndata: ")[1])["answer"]
+        assert answer["status"] == "unsupported" and reply not in answer["text"]
+
+with patch("api.index.remote") as model:
+    res = client.post("/v1/ask/stream", headers=headers, json={"question": "zznocorpusmatchzz"})
+    assert json.loads(res.text.split("event: result\ndata: ")[1])["answer"]["status"] == "not_found"
+    model.assert_not_called()
+print("citation and empty search checks passed")
