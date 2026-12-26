@@ -77,16 +77,23 @@ class LLM(Protocol):
 
 class Claude:
     def __init__(
-        self, model: str, *, max_tokens: int = 16_000, timeout_s: float = 300, client: anthropic.Anthropic | None = None
+        self,
+        model: str,
+        *,
+        max_tokens: int = 16_000,
+        timeout_s: float = 300,
+        client: anthropic.Anthropic | None = None,
+        key: str | None = None,
     ):
         self.model, self.max_tokens = model, max_tokens
-        self._client = client
+        self._client, self._key = client, key
         self._timeout = timeout_s
 
     @property
     def client(self) -> anthropic.Anthropic:
         if self._client is None:
-            self._client = anthropic.Anthropic(max_retries=2)
+            # Without a key, the client looks for a credential itself.
+            self._client = anthropic.Anthropic(api_key=self._key, max_retries=2)
         return self._client
 
     def call(
@@ -175,7 +182,7 @@ def connect_model(model: str, *, max_tokens: int, timeout_s: float, key: str | N
         from .gemini import Gemini
 
         return Gemini(model, max_tokens=max_tokens, timeout_s=timeout_s, key=key)
-    return Claude(model, max_tokens=max_tokens, timeout_s=timeout_s)
+    return Claude(model, max_tokens=max_tokens, timeout_s=timeout_s, key=key)
 
 
 def cost(model: str, usage: Usage) -> float:

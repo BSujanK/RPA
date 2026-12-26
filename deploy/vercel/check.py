@@ -50,3 +50,11 @@ for name in ("groq", "gemini", "local"):
             assert result["answer"]["text"] == "Answer [1]"
         assert client.get("/v1/papers/2305.16291/pages/6", params={"quote": hit["quote"]}).json()["marks"]
         print(name, "passed")
+
+# A provider that refuses must reach the reader as a sentence, in the shape the page expects.
+refused = httpx.Response(429, request=httpx.Request("POST", "https://api.groq.com"), json={})
+with patch.object(httpx, "post", lambda *_, **__: refused):
+    headers = {"X-Citefold-Provider": "groq", "X-Provider-Key": "mock-key-only"}
+    res = client.post("/v1/ask/stream", headers=headers, json={"question": q})
+    assert "rate limit" in json.loads(res.text.split("event: error\ndata: ")[1])["detail"]
+    print("provider error passed")

@@ -94,7 +94,7 @@ function Quote({ c, name, delay, open, onCite, onHover }: { c: Citation; name: (
       <span className="words"><q style={{ animationDelay: `${delay}s` }}>{c.quote}</q></span>
       {!c.verified && <em>These words were not found in the paper.</em>}
       {c.warning && <em>{c.warning}</em>}
-      <small>{name(c.paper_id) || "Unknown paper"}{c.page > 0 ? `${c.section && `, ${c.section.split(" > ").pop()}`}, page ${c.page}` : c.url && ", abstract on arXiv"}</small>
+      <small>{name(c.paper_id) || "Unknown paper"}{c.page > 0 ? `${c.section && !/^page \d+$/i.test(c.section) ? `, ${c.section.split(" > ").pop()}` : ""}, page ${c.page}` : c.url && ", abstract on arXiv"}</small>
     </>
   );
   if (!c.page && c.url.startsWith("https://arxiv.org/")) return <a className={look} href={c.url} target="_blank" rel="noopener">{words}</a>;
