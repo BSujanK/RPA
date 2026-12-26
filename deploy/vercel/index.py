@@ -245,7 +245,7 @@ def ask(body: dict, request: Request):
             try:
                 text, inputs, outputs = remote(name, key, prompt)
             except HTTPException as exc:
-                yield event("error", {"detail": exc.detail})
+                yield event("error", exc.detail)
                 return
             refs = [int(n) for n in re.findall(r"\[(\d{1,4})\]", text or "")]
             if not refs or any(n < 1 or n > len(hits) for n in refs):

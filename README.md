@@ -20,7 +20,7 @@ and marks each quote on the original PDF page.
 [Quick start](#quick-start) &nbsp;·&nbsp;
 [How it works](#how-it-works) &nbsp;·&nbsp;
 [Results](#results) &nbsp;·&nbsp;
-[Docs](docs/README.md)
+[Guide](docs/GUIDE.md)
 
 <a href="https://citefold.vercel.app/#example"><img src="docs/assets/demo.gif" alt="The live demo: asking how MemGPT manages its own memory, then the matching lines highlighted on page 3 of the paper" width="100%"></a>
 
@@ -85,7 +85,7 @@ To use the command line instead, put the key in `.env` as `GEMINI_API_KEY` and a
 uv run rpa ask "How do LongMemEval and LoCoMo differ in the way they evaluate agent memory?"
 ```
 
-[The guide](docs/GUIDE.md) covers Claude, Docker, better table reading, and using your own papers.
+[The guide](docs/GUIDE.md) covers Docker, the Docling reader, and using your own papers.
 
 ### What each version can do
 
@@ -123,7 +123,20 @@ flowchart LR
 4. **Checking.** Code compares each quote with its source. The model gets one chance to fix a bad quote.
 
 By default the agent stops after 5 tool calls, 240 seconds or $0.75, whichever comes first, and answers from what it has.
-The [architecture page](docs/ARCHITECTURE.md) explains each part and where to find it in the code.
+
+| Part | Code |
+| --- | --- |
+| Reading PDFs | [`parsing.py`](src/rpa/parsing.py), [`structure.py`](src/rpa/structure.py), [`plain_pdf.py`](src/rpa/plain_pdf.py) |
+| Search | [`index.py`](src/rpa/index.py), [`embed.py`](src/rpa/embed.py) |
+| Plain RAG, agent and router | [`baseline.py`](src/rpa/baseline.py), [`agent.py`](src/rpa/agent.py), [`router.py`](src/rpa/router.py) |
+| The agent's tools | [`tools.py`](src/rpa/tools.py), [`arxiv.py`](src/rpa/arxiv.py) |
+| Passages without a model | [`local.py`](src/rpa/local.py) |
+| Quote check and page highlights | [`answer.py`](src/rpa/answer.py), [`pages.py`](src/rpa/pages.py) |
+| Models | [`gemini.py`](src/rpa/gemini.py), [`groq.py`](src/rpa/groq.py), [`llm.py`](src/rpa/llm.py) |
+| Server and web page | [`api.py`](src/rpa/api.py), [`web/`](web/src) |
+| Live demo | [`deploy/vercel/`](deploy/vercel) |
+
+The [design record](docs/PLAN.md) gives the reasons behind these choices.
 
 ## Results
 
@@ -182,23 +195,32 @@ CiteFold uses the top 12 passages, which finds 59 of 72. [The full study](docs/R
 
 Without a key, questions stay on the server you use: yours, or the live demo's. With one, the provider you choose receives
 your question and the passages found for it, and the agent may send search terms to arXiv. Your own server also keeps traces of questions and answers in `runs/`.
-[Details and retention settings](docs/GUIDE.md#privacy).
+[Details and retention settings](docs/GUIDE.md#privacy-and-deployment).
 
 ## Contributing
 
-Bug reports and wrong answers are both useful. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to report one, set up the
-project and run the checks. Please report security problems [privately](SECURITY.md).
+[Open an issue](https://github.com/BSujanK/CiteFold/issues) for a bug or a wrong answer. For a wrong answer, include the question and the
+page where the right answer is. Leave out API keys and anything private.
+
+Before you send a pull request, run the checks that CI runs. They need no network, key or papers.
+
+```bash
+uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest
+```
+
+```bash
+cd web && npm ci && npm test && npm run build
+```
+
+The second command also rebuilds `src/rpa/static`. Commit it with any change to `web/`.
 
 ## Credits
 
 Made by Nishmitha Vijay, B Sujan Kumar, Apeksha Sanjay Hudali and Anjali.
 
-The papers belong to their authors; [see the list and their licences](corpus/README.md). The images show
-[MemGPT](https://arxiv.org/abs/2310.08560) by Charles Packer and co-authors, and [LongMemEval](https://arxiv.org/abs/2410.10813) by Di Wu
-and co-authors, both used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) with highlights added. Thank you to arXiv for use of its open access
+The papers belong to their authors; [see the list](corpus/papers.yaml). The demo shows
+[MemGPT](https://arxiv.org/abs/2310.08560) by Charles Packer and co-authors, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) with highlights added. Thank you to arXiv for use of its open access
 interoperability.
-
-To cite CiteFold, use "Cite this repository" on GitHub or [CITATION.cff](CITATION.cff).
 
 ## License
 

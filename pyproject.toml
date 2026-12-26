@@ -3,20 +3,7 @@ name = "rpa"
 version = "0.1.0"
 description = "Research paper assistant that decides where to look, and answers with references you can check."
 readme = "README.md"
-license = "MIT"
-license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.14"
-keywords = ["agents", "arxiv", "citations", "docling", "langgraph", "qdrant", "rag", "research-papers"]
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Environment :: Web Environment",
-    "Framework :: FastAPI",
-    "Intended Audience :: Science/Research",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Topic :: Scientific/Engineering :: Artificial Intelligence",
-    "Private :: Do Not Upload",
-]
 dependencies = [
     "anthropic>=2.25,<3",
     "defusedxml>=0.7",
@@ -37,13 +24,6 @@ dependencies = [
     "typer>=0.15",
     "uvicorn>=0.34",
 ]
-
-[project.urls]
-Homepage = "https://citefold.vercel.app/"
-Repository = "https://github.com/BSujanK/CiteFold"
-Documentation = "https://github.com/BSujanK/CiteFold/blob/HEAD/docs/README.md"
-Issues = "https://github.com/BSujanK/CiteFold/issues"
-Changelog = "https://github.com/BSujanK/CiteFold/blob/HEAD/CHANGELOG.md"
 
 [project.scripts]
 rpa = "rpa.cli:main"

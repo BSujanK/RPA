@@ -26,7 +26,6 @@ class Settings(BaseSettings):
     model: str = "gemini-helium"  # Gemini, groq/<model>, or Claude
     groq_key: str = Field("", validation_alias="GROQ_API_KEY", exclude=True, repr=False)
     gemini_key: str = Field("", validation_alias="GEMINI_API_KEY", exclude=True, repr=False)
-    claude_key: str = Field("", validation_alias="ANTHROPIC_API_KEY", exclude=True, repr=False)
     answer_effort: Effort = "medium"
     helper_effort: Effort = "low"  # grading and routing
     max_output_tokens: int = Field(16_000, gt=0)
@@ -61,13 +60,6 @@ class Settings(BaseSettings):
     max_concurrent_questions: int = Field(4, ge=1)
     daily_budget_usd: float = Field(0, ge=0)  # the server takes no new questions once this is spent; 0 is no limit
     trace_days: int = Field(0, ge=0)  # the server deletes older traces; 0 keeps them
-
-    @property
-    def model_key(self) -> str:
-        """The key for the provider that `model` belongs to."""
-        if self.model.startswith("groq/"):
-            return self.groq_key
-        return self.gemini_key if self.model.startswith("gemini") else self.claude_key
 
     @property
     def api_key_set(self) -> frozenset[str]:

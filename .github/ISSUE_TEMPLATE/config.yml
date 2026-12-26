@@ -1,8 +1,0 @@
-blank_issues_enabled: true
-contact_links:
-  - name: Report a security problem
-    url: https://github.com/BSujanK/CiteFold/security/advisories/new
-    about: Please report these privately, not in an issue.
-  - name: Guide and troubleshooting
-    url: https://github.com/BSujanK/CiteFold/blob/HEAD/docs/GUIDE.md#troubleshooting
-    about: Setup, settings and common problems.

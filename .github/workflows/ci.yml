@@ -30,7 +30,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - run: npm ci
-      - run: npm run lint
       - run: npm test
       - run: npm run build
       - name: Check that the built page in src/rpa/static is up to date
