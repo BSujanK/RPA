@@ -60,11 +60,26 @@ with patch.object(httpx, "post", lambda *_, **__: refused):
     print("provider error passed")
 
 for reply in ("Missing source", "Invalid source [999]"):
-    with patch("api.index.remote", return_value=(reply, 12, 4)):
+    with patch("api.index.remote", return_value=(reply, 12, 4)) as model:
         res = client.post("/v1/ask/stream", headers=headers, json={"question": q})
         answer = json.loads(res.text.split("event: result\ndata: ")[1])["answer"]
         assert answer["status"] == "answered" and reply not in answer["text"]
-        assert "Check the matching passages" in answer["text"]
+        assert "Passages from the papers [1]" in answer["text"]
+        assert model.call_count == 2
+        assert answer["citations"][0]["page"] == 6
+
+with patch("api.index.remote", side_effect=[("Missing", 10, 2), ("Agent Workflow Memory [1]", 20, 5)]) as model:
+    res = client.post("/v1/ask/stream", headers=headers, json={"question": "AWM"})
+    result = json.loads(res.text.split("event: result\ndata: ")[1])
+    assert result["answer"]["text"] == "Agent Workflow Memory [1]"
+    assert result["usage"]["input_tokens"] == 30 and result["usage"]["output_tokens"] == 7
+    first = result["answer"]["citations"][0]
+    assert "Agent Workflow Memory (AWM)" in first["quote"] and first["quote"].endswith(".")
+    assert client.get("/v1/papers/{}/pages/1".format(first["paper_id"]), params={"quote": first["quote"]}).json()[
+        "marks"
+    ]
+    assert "Try again" in model.call_args.args[2]
+
 
 with patch("api.index.remote") as model:
     res = client.post("/v1/ask/stream", headers=headers, json={"question": "zznocorpusmatchzz"})
