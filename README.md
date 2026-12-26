@@ -13,7 +13,23 @@ Each of the 30 questions has an agent, plain RAG and closed-book response. The r
 blind scores for these answers, so the results do not establish whether the agent improves accuracy.
 See [evaluation](#evaluation) for the scoring procedure.
 
-What has been measured: [how well search finds things](docs/RETRIEVAL.md) and [how well PDFs are read](docs/PARSING_QA.md).
+On 24 December 2026 all 30 test questions ran on Gemini 3.5 Flash-Lite, through plain RAG and through the agent. The
+figures are medians for one question; cost is the list price.
+
+| Question type | System | Gave an answer | Seconds | Tokens | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Single fact | Plain RAG | 10/10 | 2.2 | 4,171 | $0.0026 |
+| | Agent | 10/10 | 7.6 | 15,392 | $0.0057 |
+| Comparison | Plain RAG | 10/10 | 6.7 | 5,361 | $0.0055 |
+| | Agent | 10/10, one partial | 10.4 | 32,730 | $0.0134 |
+| Needs a new paper | Plain RAG | 0/10 | 2.0 | 4,062 | $0.0022 |
+| | Agent | 8/10 | 52.6 | 37,713 | $0.0118 |
+
+**Giving an answer is not the same as being right.** The answers are being scored by hand, without showing which system
+wrote them. Until that is done, this does not say which questions justify the agent's extra calls. Plain RAG cannot
+reach papers outside its index, so its 0/10 there is expected.
+
+Also measured: [how well search finds things](docs/RETRIEVAL.md) and [how well PDFs are read](docs/PARSING_QA.md).
 
 ## Connect a provider in the browser
 
